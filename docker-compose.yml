@@ -1,0 +1,48 @@
+# Local stack: MySQL, two API replicas behind nginx (a local stand-in for the AWS ALB) and the built SPA.
+name: houseful
+
+x-api: &api
+  build: { context: ., dockerfile: backend/Dockerfile }
+  env_file: .env
+  environment:
+    DB_HOST: mysql
+    DB_PORT: 3306
+  depends_on:
+    mysql: { condition: service_healthy }
+  restart: unless-stopped
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: houseful
+      MYSQL_USER: houseful
+      MYSQL_PASSWORD: ${DB_PASSWORD:-houseful-local}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root-local}
+    command: ['--max-connections=200', '--innodb-buffer-pool-size=256M']
+    ports: ['127.0.0.1:3307:3306']
+    volumes: [mysql-data:/var/lib/mysql]
+    healthcheck:
+      test: ['CMD', 'mysqladmin', 'ping', '-h', '127.0.0.1', '-uroot', '-p${MYSQL_ROOT_PASSWORD:-root-local}']
+      interval: 5s
+      retries: 30
+    profiles: ['db', 'full']
+
+  api-1:
+    <<: *api
+    environment: { DB_HOST: mysql, DB_PORT: 3306, NODE_LABEL: api-1, RUN_MIGRATIONS: 'true' }
+    profiles: ['full']
+
+  api-2:
+    <<: *api
+    environment: { DB_HOST: mysql, DB_PORT: 3306, NODE_LABEL: api-2 }
+    profiles: ['full']
+
+  web:
+    build: { context: ., dockerfile: frontend/Dockerfile }
+    ports: ['127.0.0.1:8080:8080']
+    depends_on: [api-1, api-2]
+    profiles: ['full']
+
+volumes:
+  mysql-data:
