@@ -40,13 +40,13 @@ export const venues: (VenueBody & { key: string })[] = [
       {
         code: 'LW',
         name: 'Left Wing',
-        geometry: { kind: 'rows', x: -440, y: 30, rows: 8, seatsPerRow: 8, rotation: -22, curve: 0 },
+        geometry: { kind: 'rows', x: -500, y: 40, rows: 8, seatsPerRow: 8, rotation: -22, curve: 0 },
         accessibleSeats: [],
       },
       {
         code: 'RW',
         name: 'Right Wing',
-        geometry: { kind: 'rows', x: 280, y: -36, rows: 8, seatsPerRow: 8, rotation: 22, curve: 0 },
+        geometry: { kind: 'rows', x: 345, y: -26, rows: 8, seatsPerRow: 8, rotation: 22, curve: 0 },
         accessibleSeats: [],
       },
       {
@@ -92,19 +92,19 @@ export const venues: (VenueBody & { key: string })[] = [
       {
         code: 'L',
         name: 'Lower Left',
-        geometry: { kind: 'arc', cx: 0, cy: -230, radius: 390, startAngle: 118, endAngle: 162, rows: 8 },
+        geometry: { kind: 'arc', cx: 0, cy: -230, radius: 462, startAngle: 126, endAngle: 166, rows: 8 },
         accessibleSeats: [],
       },
       {
         code: 'C',
         name: 'Lower Centre',
-        geometry: { kind: 'arc', cx: 0, cy: -230, radius: 390, startAngle: 68, endAngle: 112, rows: 8 },
+        geometry: { kind: 'arc', cx: 0, cy: -230, radius: 462, startAngle: 70, endAngle: 110, rows: 8 },
         accessibleSeats: ['A-1', 'A-2'],
       },
       {
         code: 'R',
         name: 'Lower Right',
-        geometry: { kind: 'arc', cx: 0, cy: -230, radius: 390, startAngle: 18, endAngle: 62, rows: 8 },
+        geometry: { kind: 'arc', cx: 0, cy: -230, radius: 462, startAngle: 14, endAngle: 54, rows: 8 },
         accessibleSeats: [],
       },
     ],

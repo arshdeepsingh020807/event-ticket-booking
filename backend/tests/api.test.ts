@@ -90,6 +90,7 @@ describe('auth', () => {
     ).toBe(409);
     expect((await b.send('/auth/logout', { method: 'POST' })).status).toBe(204);
     expect((await b.send('/auth/me')).status).toBe(401);
+    expect((await b.send('/auth/session')).body).toEqual({ data: null });
   });
 
   it('logs in seeded users and gives the same error for unknown email and wrong password', async () => {

@@ -1,0 +1,218 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/bricolage-grotesque/wdth.css';
+@import '@fontsource-variable/instrument-sans/wdth.css';
+@import '@fontsource-variable/jetbrains-mono/index.css';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/*
+ * Semantic tokens. Components only ever use these names, so both themes stay in sync.
+ * Every text/background pair is checked by scripts/check-contrast.ts.
+ */
+:root {
+  color-scheme: light;
+  --bg: #faf7f2;
+  --surface: #ffffff;
+  --surface-2: #f2ede4;
+  --surface-3: #e8e1d5;
+  --ink: #17140f;
+  --ink-2: #48423a;
+  --muted: #6b6458;
+  --line: #e3dccf;
+  --line-strong: #c9bfaf;
+  --accent: #c8341b;
+  --accent-hover: #a62913;
+  --accent-ink: #ffffff;
+  --accent-soft: #fbe7e2;
+  --accent-soft-ink: #8c2210;
+  --marigold: #f2a900;
+  --marigold-ink: #17140f;
+  --marigold-soft: #fdf2d4;
+  --marigold-soft-ink: #6e4a00;
+  --success: #1c7349;
+  --success-soft: #e1f2e8;
+  --danger: #b42318;
+  --danger-soft: #fde8e6;
+  --focus: #1f4fd1;
+  --seat-booked: #b9b1a4;
+  --seat-held: #e7a316;
+  --shadow: 0 1px 2px rgb(23 20 15 / 0.06), 0 6px 20px -8px rgb(23 20 15 / 0.18);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #121110;
+  --surface: #1b1917;
+  --surface-2: #24211e;
+  --surface-3: #2f2b27;
+  --ink: #f4efe7;
+  --ink-2: #d3cbbf;
+  --muted: #a69d90;
+  --line: #34302b;
+  --line-strong: #4a443d;
+  --accent: #ff7a5c;
+  --accent-hover: #ff967d;
+  --accent-ink: #1a0d09;
+  --accent-soft: #3a1f18;
+  --accent-soft-ink: #ffb3a1;
+  --marigold: #f5b82e;
+  --marigold-ink: #17140f;
+  --marigold-soft: #3a2e12;
+  --marigold-soft-ink: #f8d27d;
+  --success: #5fcf97;
+  --success-soft: #16301f;
+  --danger: #ff8a7f;
+  --danger-soft: #3b1714;
+  --focus: #8fb0ff;
+  --seat-booked: #57514a;
+  --seat-held: #e7a316;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -10px rgb(0 0 0 / 0.6);
+}
+
+@theme inline {
+  --font-display: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SFMono-Regular', monospace;
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-soft-ink: var(--accent-soft-ink);
+  --color-marigold: var(--marigold);
+  --color-marigold-ink: var(--marigold-ink);
+  --color-marigold-soft: var(--marigold-soft);
+  --color-marigold-soft-ink: var(--marigold-soft-ink);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-focus: var(--focus);
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --shadow-card: var(--shadow);
+
+  --text-display: clamp(2.25rem, 1.4rem + 3.6vw, 4rem);
+  --text-display--line-height: 1.02;
+  --text-display--letter-spacing: -0.03em;
+
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-pop: pop 180ms ease-out;
+  --animate-rise: rise 220ms ease-out;
+
+  @keyframes shimmer {
+    to {
+      background-position: -200% 0;
+    }
+  }
+  @keyframes pop {
+    0% {
+      transform: scale(0.6);
+    }
+    70% {
+      transform: scale(1.15);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-bg font-sans text-ink antialiased;
+    font-size: 1rem;
+    line-height: 1.5;
+    font-feature-settings: 'ss01';
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display text-balance text-ink;
+    font-stretch: 92%;
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--marigold);
+    color: var(--marigold-ink);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 1ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 1ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* Ticket-stub perforation: a dashed rule with semicircle notches cut into both edges. */
+  .perforation {
+    position: relative;
+    height: 0;
+    border-top: 2px dashed var(--line-strong);
+    margin-inline: 14px;
+  }
+  .perforation::before,
+  .perforation::after {
+    content: '';
+    position: absolute;
+    top: -10px;
+    width: 18px;
+    height: 18px;
+    border-radius: 9999px;
+    background: var(--notch-bg, var(--bg));
+  }
+  .perforation::before {
+    left: -24px;
+  }
+  .perforation::after {
+    right: -24px;
+  }
+  .skeleton {
+    background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 37%, var(--surface-2) 63%);
+    background-size: 200% 100%;
+    @apply animate-shimmer rounded-md;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}

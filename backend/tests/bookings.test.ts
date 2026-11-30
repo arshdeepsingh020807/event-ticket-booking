@@ -76,6 +76,7 @@ describe('holds', () => {
     expect(second.status).toBe(201);
     const avail = await api(ctx.url, `/events/${eventId}/availability`, { headers });
     expect(avail.body.data.mine).toEqual([seatIds[1]]);
+    expect(avail.body.data.myHoldId).toBe(second.body.data.id);
     const old = await api(ctx.url, `/holds/${first.body.data.id}`, { headers });
     expect(old.status).toBe(410);
   });

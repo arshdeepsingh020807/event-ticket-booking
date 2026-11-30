@@ -32,6 +32,7 @@ const ops: Record<string, Partial<Record<Method, Op>>> = {
     post: { summary: 'Sign in (sets the session cookie)', body: c.loginBody, response: c.user },
   },
   '/auth/logout': { post: { summary: 'Sign out', status: 204 } },
+  '/auth/session': { get: { summary: 'Current user, or null for guests', response: c.user.nullable() } },
   '/auth/me': {
     get: { summary: 'Current user', auth: 'user', response: c.user },
     patch: { summary: 'Update profile', auth: 'user', body: c.profileBody, response: c.user },

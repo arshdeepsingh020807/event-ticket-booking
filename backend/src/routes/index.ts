@@ -55,6 +55,7 @@ export function apiRouter(d: RouteDeps) {
   router.post('/auth/register', d.limits.auth, auth.register);
   router.post('/auth/login', d.limits.auth, auth.login);
   router.post('/auth/logout', auth.logout);
+  router.get('/auth/session', auth.session);
   router.get('/auth/me', requireAuth, auth.me);
   router.patch('/auth/me', requireAuth, auth.updateProfile);
 

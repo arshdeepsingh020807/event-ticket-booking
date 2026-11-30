@@ -189,6 +189,8 @@ export const availability = z.object({
   booked: z.array(z.number()),
   /** Seats held by the caller, so a refreshed page can resume its own hold. */
   mine: z.array(z.number()),
+  /** The caller's own live hold for this event, so a refreshed page can resume checkout. */
+  myHoldId: z.string().nullable(),
 });
 
 // ---------- Holds & bookings ----------

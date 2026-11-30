@@ -4,7 +4,9 @@
   "type": "module",
   "workspaces": [
     "shared",
-    "backend"
+    "backend",
+    "frontend",
+    "e2e"
   ],
   "engines": {
     "node": ">=24"

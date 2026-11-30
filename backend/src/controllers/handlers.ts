@@ -66,6 +66,12 @@ export function authHandlers(env: Env, auth: AuthService) {
       clearSession(res, env);
       res.status(204).end();
     },
+    /** Like /me but answers guests with null instead of 401, so the SPA can check the session without an error. */
+    session: async (req: Request, res: Response) => {
+      res
+        .set('Cache-Control', 'private, no-store')
+        .json({ data: req.user ? await auth.me(req.user.id).catch(() => null) : null });
+    },
     me: async (req: Request, res: Response) => {
       res.json({ data: await auth.me(actor(req).id) });
     },

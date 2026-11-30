@@ -128,16 +128,26 @@ export function sectionOutline(g: SectionGeometry): string {
   return `M ${corners.map((c) => `${round(c.x)} ${round(c.y)}`).join(' L ')} Z`;
 }
 
-export function sectionCentre(seats: readonly { x: number; y: number }[]): { x: number; y: number } {
-  if (seats.length === 0) return { x: 0, y: 0 };
-  const sum = seats.reduce((acc, s) => ({ x: acc.x + s.x, y: acc.y + s.y }), { x: 0, y: 0 });
-  return { x: round(sum.x / seats.length), y: round(sum.y / seats.length) };
+/**
+ * Where the section name goes: just behind the last row, so it never sits on top of seats.
+ * Labels are drawn horizontally, so behind a slanted section they are pushed out by the share of
+ * their half-width that points back towards the seats.
+ */
+export function sectionLabelPoint(g: SectionGeometry, labelWidth = 0): { x: number; y: number } {
+  const gap = SECTION_PADDING + 14;
+  if (g.kind === 'arc') {
+    const a = rad((g.startAngle + g.endAngle) / 2);
+    const r = g.radius + (g.rows - 1) * ROW_GAP + gap + (Math.abs(Math.cos(a)) * labelWidth) / 2;
+    return { x: round(g.cx + r * Math.cos(a)), y: round(g.cy + r * Math.sin(a)) };
+  }
+  const extra = (Math.abs(Math.sin(rad(g.rotation))) * labelWidth) / 2;
+  const local = {
+    x: g.x + ((g.seatsPerRow - 1) * SEAT_GAP) / 2,
+    y: g.y + (g.rows - 1) * ROW_GAP + g.curve + gap + extra,
+  };
+  const p = rotate(local.x, local.y, g.x, g.y, g.rotation);
+  return { x: round(p.x), y: round(p.y) };
 }
 
-export function boundsOf(points: readonly { x: number; y: number }[], padding = 40) {
-  const xs = points.map((p) => p.x);
-  const ys = points.map((p) => p.y);
-  const minX = Math.min(...xs) - padding;
-  const minY = Math.min(...ys) - padding;
-  return { minX, minY, width: Math.max(...xs) + padding - minX, height: Math.max(...ys) + padding - minY };
-}
+/** Approximate rendered width of a section label (12 px monospace, wide tracking) in map units. */
+export const labelWidth = (text: string) => text.length * 9.4;

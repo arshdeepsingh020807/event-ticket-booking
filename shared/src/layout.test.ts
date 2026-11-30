@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  boundsOf,
   generateSeats,
   rowLabel,
-  sectionCentre,
+  sectionLabelPoint,
   sectionOutline,
   seatsInArcRow,
   type ArcGeometry,
@@ -77,12 +76,29 @@ describe('outline and bounds', () => {
     ).toMatch(/^M .* Z$/);
   });
 
-  it('finds centre and padded bounds', () => {
-    const pts = [
-      { x: 0, y: 0 },
-      { x: 10, y: 20 },
-    ];
-    expect(sectionCentre(pts)).toEqual({ x: 5, y: 10 });
-    expect(boundsOf(pts, 5)).toEqual({ minX: -5, minY: -5, width: 20, height: 30 });
+  it('places labels behind the last row, rotated with the section, and beyond arc stands', () => {
+    expect(
+      sectionLabelPoint({ kind: 'rows', x: 0, y: 0, rows: 2, seatsPerRow: 3, rotation: 0, curve: 0 }),
+    ).toEqual({ x: 22, y: 54 });
+    const turned = sectionLabelPoint({
+      kind: 'rows',
+      x: 0,
+      y: 0,
+      rows: 2,
+      seatsPerRow: 3,
+      rotation: 90,
+      curve: 0,
+    });
+    expect(turned).toEqual({ x: -54, y: 22 });
+    expect(
+      sectionLabelPoint({ kind: 'arc', cx: 0, cy: 0, radius: 100, startAngle: 80, endAngle: 100, rows: 1 }),
+    ).toEqual({ x: 0, y: 130 });
+    // A stand to the right of centre pushes a 40-unit-wide label out by its full half-width.
+    expect(
+      sectionLabelPoint(
+        { kind: 'arc', cx: 0, cy: 0, radius: 100, startAngle: -10, endAngle: 10, rows: 1 },
+        40,
+      ),
+    ).toEqual({ x: 150, y: 0 });
   });
 });

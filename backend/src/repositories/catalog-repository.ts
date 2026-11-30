@@ -1,5 +1,6 @@
 import {
-  sectionCentre,
+  labelWidth,
+  sectionLabelPoint,
   sectionOutline,
   type Availability,
   type Category,
@@ -232,11 +233,7 @@ export class CatalogRepository {
         code: s.code as string,
         name: s.name as string,
         outline: sectionOutline(s.geometry as SectionGeometry),
-        label: sectionCentre(
-          seats
-            .filter((seat) => seat.section_id === s.id)
-            .map((seat) => ({ x: seat.x as number, y: seat.y as number })),
-        ),
+        label: sectionLabelPoint(s.geometry as SectionGeometry, labelWidth(s.name as string)),
       })),
       tiers: tiers.map(({ id, name, price, color }) => ({ id, name, price, color })),
       seats: seats.map((s) => [
@@ -254,16 +251,18 @@ export class CatalogRepository {
 
   async availability(eventId: number, userId: number | null): Promise<Availability> {
     const [rows] = await this.db.query<Row[]>(
-      `SELECT es.seat_id, es.status, h.user_id
+      `SELECT es.seat_id, es.status, es.hold_id, h.user_id
        FROM event_seats es LEFT JOIN seat_holds h ON h.id = es.hold_id
        WHERE es.event_id = ? AND (es.status = 'BOOKED' OR (es.status = 'HELD' AND es.held_until > NOW(6)))`,
       [eventId],
     );
-    const result: Availability = { eventId, held: [], booked: [], mine: [] };
+    const result: Availability = { eventId, held: [], booked: [], mine: [], myHoldId: null };
     for (const r of rows) {
       if (r.status === 'BOOKED') result.booked.push(r.seat_id as number);
-      else if (userId !== null && r.user_id === userId) result.mine.push(r.seat_id as number);
-      else result.held.push(r.seat_id as number);
+      else if (userId !== null && r.user_id === userId) {
+        result.mine.push(r.seat_id as number);
+        result.myHoldId = r.hold_id as string;
+      } else result.held.push(r.seat_id as number);
     }
     return result;
   }
