@@ -106,7 +106,7 @@ export const IconButton = forwardRef<
 
 interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string;
-  hint?: string;
+  hint?: string | undefined;
   error?: string | undefined;
   trailing?: ReactNode;
 }

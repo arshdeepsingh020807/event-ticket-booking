@@ -1,5 +1,20 @@
 import { z } from 'zod';
 
+/**
+ * Plain-English messages for the common validation failures, shared by the API (422 details) and the forms.
+ * Issues with a schema-specific message keep it.
+ */
+z.config({
+  customError: (issue) => {
+    if (issue.code === 'too_small' && issue.origin === 'string') {
+      return Number(issue.minimum) <= 1 ? 'This field is required' : `Use at least ${String(issue.minimum)} characters`;
+    }
+    if (issue.code === 'too_big' && issue.origin === 'string') return `Use at most ${String(issue.maximum)} characters`;
+    if (issue.code === 'invalid_format' && issue.format === 'email') return 'Enter a valid email address';
+    return undefined;
+  },
+});
+
 /** Single source of truth for the REST contract: the API validates with these, the SPA types against them, and docs/api/openapi.json is generated from them. */
 
 export const MAX_SEATS_PER_HOLD = 6;
@@ -210,6 +225,17 @@ export const hold = z.object({
   expiresAt: isoDateTime,
   serverTime: isoDateTime,
   price: z.object({ subtotal: paise, bookingFee: paise, gst: paise, total: paise }),
+  event: z.object({
+    slug: z.string(),
+    title: z.string(),
+    startsAt: isoDateTime,
+    imageKey: z.string(),
+    venue: z.string(),
+    city: z.string(),
+  }),
+  seats: z.array(
+    z.object({ seatId: z.number(), section: z.string(), row: z.string(), number: z.number(), tier: z.string(), price: paise }),
+  ),
 });
 
 export const confirmBody = z.object({

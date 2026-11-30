@@ -41,7 +41,7 @@ export class BookingService {
 
   async hold(user: Actor, body: HoldBody, requestId: string): Promise<Hold> {
     try {
-      return await withTransaction(this.db, async (tx) => {
+      const holdId = await withTransaction(this.db, async (tx) => {
         const event = await this.bookings.eventForSale(tx, body.eventId);
         if (!event) throw notFound('Event');
         if (!event.onSale) throw new AppError('SALES_CLOSED', 'Tickets for this event are not on sale');
@@ -58,23 +58,10 @@ export class BookingService {
         }
 
         const holdId = randomToken();
-        const { expiresAt, serverTime } = await this.bookings.createHold(
-          tx,
-          holdId,
-          user.id,
-          body.eventId,
-          body.seatIds,
-          this.env.HOLD_SECONDS,
-        );
-        return {
-          id: holdId,
-          eventId: body.eventId,
-          seatIds: seats.map((s) => s.seatId),
-          expiresAt: expiresAt.toISOString(),
-          serverTime: serverTime.toISOString(),
-          price: priceBreakdown(seats.map((s) => s.pricePaise)),
-        };
+        await this.bookings.createHold(tx, holdId, user.id, body.eventId, body.seatIds, this.env.HOLD_SECONDS);
+        return holdId;
       });
+      return await this.getHold(user, holdId);
     } catch (err) {
       await this.recordFailure(err, user.id, body.eventId, 'HOLD', body.seatIds.length, requestId);
       throw err;
@@ -92,6 +79,22 @@ export class BookingService {
       expiresAt: (first.expires_at as Date).toISOString(),
       serverTime: (first.now as Date).toISOString(),
       price: priceBreakdown(rows.map((r) => r.price_paise as number)),
+      event: {
+        slug: first.slug as string,
+        title: first.title as string,
+        startsAt: (first.starts_at as Date).toISOString(),
+        imageKey: first.image_key as string,
+        venue: first.venue as string,
+        city: first.city as string,
+      },
+      seats: rows.map((r) => ({
+        seatId: r.seat_id as number,
+        section: r.section as string,
+        row: r.row_label as string,
+        number: r.seat_number as number,
+        tier: r.tier as string,
+        price: r.price_paise as number,
+      })),
     };
   }
 

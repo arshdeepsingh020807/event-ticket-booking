@@ -13,7 +13,18 @@ const routes: RouteObject[] = [
     errorElement: <RouteError />,
     children: [
       { index: true, element: <HomePage /> },
+      { path: 'events', lazy: lazy(() => import('./pages/DiscoverPage')) },
+      { path: 'events/:slug', lazy: lazy(() => import('./pages/EventDetailPage')) },
       { path: 'events/:slug/seats', lazy: lazy(() => import('./pages/SeatSelectionPage')) },
+      { path: 'checkout/:holdId', lazy: lazy(() => import('./pages/CheckoutPage')) },
+      { path: 'bookings/:reference', lazy: lazy(() => import('./pages/BookingPage')) },
+      { path: 'account', lazy: lazy(() => import('./pages/AccountPage')) },
+      { path: 'login', lazy: async () => ({ Component: (await import('./pages/AuthPage')).LoginPage }) },
+      {
+        path: 'register',
+        lazy: async () => ({ Component: (await import('./pages/AuthPage')).RegisterPage }),
+      },
+      { path: 'credits', lazy: lazy(() => import('./pages/CreditsPage')) },
       ...(import.meta.env.DEV
         ? [{ path: 'styleguide', lazy: lazy(() => import('./pages/StyleguidePage')) }]
         : []),

@@ -141,10 +141,15 @@ export class BookingRepository {
 
   async holdView(holdId: string, userId: number) {
     const [rows] = await this.db.query<Row[]>(
-      `SELECT h.id, h.event_id, h.expires_at, NOW(6) AS now, es.seat_id, pt.price_paise
+      `SELECT h.id, h.event_id, h.expires_at, NOW(6) AS now, es.seat_id, pt.price_paise, pt.name AS tier,
+              s.row_label, s.seat_number, sec.name AS section,
+              e.slug, e.title, e.starts_at, e.image_key, v.name AS venue, v.city
        FROM seat_holds h JOIN event_seats es ON es.hold_id = h.id AND es.status = 'HELD'
        JOIN price_tiers pt ON pt.id = es.price_tier_id
-       WHERE h.id = ? AND h.user_id = ? AND h.status = 'ACTIVE' AND h.expires_at > NOW(6) ORDER BY es.seat_id`,
+       JOIN seats s ON s.id = es.seat_id JOIN sections sec ON sec.id = s.section_id
+       JOIN events e ON e.id = h.event_id JOIN venues v ON v.id = e.venue_id
+       WHERE h.id = ? AND h.user_id = ? AND h.status = 'ACTIVE' AND h.expires_at > NOW(6)
+       ORDER BY sec.sort_order, s.row_label, s.seat_number`,
       [holdId, userId],
     );
     return rows;

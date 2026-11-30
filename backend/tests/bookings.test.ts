@@ -64,6 +64,9 @@ describe('holds', () => {
     );
     const subtotal = tiers.reduce((s, t) => s + (t.price_paise as number), 0);
     expect(res.body.data.price.subtotal).toBe(subtotal);
+    expect(res.body.data.event.title).toBe(EVENT);
+    expect(res.body.data.seats.map((x: { seatId: number }) => x.seatId).sort()).toEqual([seatIds[0], seatIds[1]].sort());
+    expect(res.body.data.seats[0]).toMatchObject({ section: expect.any(String), row: expect.any(String), tier: expect.any(String) });
     const ttl = Date.parse(res.body.data.expiresAt) - Date.parse(res.body.data.serverTime);
     // serverTime is read just after the insert, so it trails NOW(6) at insert time by a few microseconds.
     expect(Math.abs(ttl - ctx.env.HOLD_SECONDS * 1000)).toBeLessThan(50);
