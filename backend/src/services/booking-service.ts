@@ -58,7 +58,14 @@ export class BookingService {
         }
 
         const holdId = randomToken();
-        await this.bookings.createHold(tx, holdId, user.id, body.eventId, body.seatIds, this.env.HOLD_SECONDS);
+        await this.bookings.createHold(
+          tx,
+          holdId,
+          user.id,
+          body.eventId,
+          body.seatIds,
+          this.env.HOLD_SECONDS,
+        );
         return holdId;
       });
       return await this.getHold(user, holdId);

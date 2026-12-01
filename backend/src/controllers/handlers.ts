@@ -193,6 +193,11 @@ export function adminHandlers(
         .status(201)
         .json({ data: await admin.createVenue(actor(req).id, venueBody.parse(req.body), req.requestId) });
     },
+    event: async (req: Request, res: Response) => {
+      res
+        .set('Cache-Control', 'private, no-store')
+        .json({ data: await admin.event(param(slugParam, req.params.slug, 'Event')) });
+    },
     createEvent: async (req: Request, res: Response) => {
       const event = await admin.createEvent(actor(req).id, eventBody.parse(req.body), req.requestId);
       catalog.invalidate();

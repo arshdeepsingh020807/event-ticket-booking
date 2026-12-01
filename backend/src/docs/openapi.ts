@@ -115,6 +115,9 @@ const ops: Record<string, Partial<Record<Method, Op>>> = {
       status: 201,
     },
   },
+  '/admin/events/{slug}': {
+    get: { summary: 'Event details including drafts', auth: 'admin', response: c.eventDetail },
+  },
   '/admin/events/{id}': {
     patch: { summary: 'Change status, flags or prices', auth: 'admin', body: c.eventUpdateBody, status: 204 },
   },

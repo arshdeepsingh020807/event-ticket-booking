@@ -372,6 +372,15 @@ describe('admin', () => {
     });
     expect(patch.status).toBe(204);
     expect((await api(ctx.url, `/events/${created.body.data.slug}`)).body.data.tiers[0].price).toBe(250_000);
+    await api(ctx.url, `/admin/events/${created.body.data.id}`, {
+      headers,
+      method: 'PATCH',
+      body: { status: 'DRAFT' },
+    });
+    expect((await api(ctx.url, `/events/${created.body.data.slug}`)).status).toBe(404);
+    expect(
+      (await api(ctx.url, `/admin/events/${created.body.data.slug}`, { headers })).body.data.status,
+    ).toBe('DRAFT');
     const foreignTier = await api(ctx.url, `/admin/events/${created.body.data.id}`, {
       headers,
       method: 'PATCH',

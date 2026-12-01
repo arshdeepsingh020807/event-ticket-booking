@@ -79,6 +79,7 @@ export function apiRouter(d: RouteDeps) {
   router.get('/admin/overview', ...adminOnly, admin.overview);
   router.get('/admin/venues', ...adminOnly, admin.venues);
   router.post('/admin/venues', ...adminOnly, admin.createVenue);
+  router.get('/admin/events/:slug', ...adminOnly, admin.event);
   router.post('/admin/events', ...adminOnly, admin.createEvent);
   router.patch('/admin/events/:id', ...adminOnly, admin.updateEvent);
   router.get('/admin/bookings', ...adminOnly, admin.bookings);

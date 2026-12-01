@@ -1,9 +1,10 @@
-import type {
-  AdminBookingQuery,
-  AdminListQuery,
-  EventBody,
-  EventUpdateBody,
-  VenueBody,
+import {
+  resolveTier,
+  type AdminBookingQuery,
+  type AdminListQuery,
+  type EventBody,
+  type EventUpdateBody,
+  type VenueBody,
 } from '@houseful/shared';
 import { isDuplicateKey, withTransaction, type Db } from '../db/pool.js';
 import type { AdminRepository } from '../repositories/admin-repository.js';
@@ -28,11 +29,7 @@ export function assignTiers(
   }
   const unassigned: number[] = [];
   const assigned = seats.flatMap((seat) => {
-    let tierName: string | undefined;
-    for (const rule of rules) {
-      if (rule.sectionId === seat.sectionId && (!rule.rows || rule.rows.includes(seat.row)))
-        tierName = rule.tierName;
-    }
+    const tierName = resolveTier(seat.sectionId, seat.row, rules);
     if (!tierName) {
       unassigned.push(seat.id);
       return [];
@@ -62,6 +59,12 @@ export class AdminService {
 
   venues() {
     return this.admin.venues();
+  }
+
+  async event(slug: string) {
+    const event = await this.catalog.eventBySlug(slug, true);
+    if (!event) throw notFound('Event');
+    return event;
   }
 
   async createVenue(actorId: number, body: VenueBody, requestId: string) {

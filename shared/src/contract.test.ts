@@ -5,9 +5,17 @@ describe('contract schemas', () => {
   it('uses plain-English messages', () => {
     const r = loginBody.safeParse({ email: 'nope', password: '' });
     expect(r.success).toBe(false);
-    expect(r.error?.issues.map((i) => i.message)).toEqual(['Enter a valid email address', 'This field is required']);
-    expect(registerBody.safeParse({ name: 'A', email: 'a@b.co', password: 'x'.repeat(12) }).error?.issues[0]?.message).toBe('Use at least 2 characters');
-    expect(registerBody.safeParse({ name: 'Asha', email: 'a@b.co', password: 'short' }).error?.issues[0]?.message).toBe('Use at least 10 characters');
+    expect(r.error?.issues.map((i) => i.message)).toEqual([
+      'Enter a valid email address',
+      'This field is required',
+    ]);
+    expect(
+      registerBody.safeParse({ name: 'A', email: 'a@b.co', password: 'x'.repeat(12) }).error?.issues[0]
+        ?.message,
+    ).toBe('Use at least 2 characters');
+    expect(
+      registerBody.safeParse({ name: 'Asha', email: 'a@b.co', password: 'short' }).error?.issues[0]?.message,
+    ).toBe('Use at least 10 characters');
   });
 
   it('normalises email and rejects short passwords', () => {

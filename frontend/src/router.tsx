@@ -1,10 +1,16 @@
 import { createBrowserRouter, type RouteObject } from 'react-router';
+import { AdminLayout } from './layouts/AdminLayout';
 import { SiteLayout } from './layouts/SiteLayout';
 import HomePage from './pages/HomePage';
 import { NotFoundPage, RouteError } from './pages/NotFoundPage';
 
 const lazy = (load: () => Promise<{ default: React.ComponentType }>) => async () => ({
   Component: (await load()).default,
+});
+
+type AdminPages = typeof import('./pages/admin/AdminPages');
+const admin = (name: keyof AdminPages) => async () => ({
+  Component: (await import('./pages/admin/AdminPages'))[name],
 });
 
 const routes: RouteObject[] = [
@@ -25,6 +31,27 @@ const routes: RouteObject[] = [
         lazy: async () => ({ Component: (await import('./pages/AuthPage')).RegisterPage }),
       },
       { path: 'credits', lazy: lazy(() => import('./pages/CreditsPage')) },
+      { path: 'monitor', lazy: lazy(() => import('./pages/monitor/MonitorPage')) },
+      {
+        path: 'admin',
+        element: <AdminLayout />,
+        children: [
+          { index: true, lazy: admin('AdminOverviewPage') },
+          { path: 'events', lazy: admin('AdminEventsPage') },
+          { path: 'events/new', lazy: lazy(() => import('./pages/admin/EventCreatorPage')) },
+          {
+            path: 'venues',
+            lazy: async () => ({ Component: (await import('./pages/admin/VenuePages')).AdminVenuesPage }),
+          },
+          {
+            path: 'venues/new',
+            lazy: async () => ({ Component: (await import('./pages/admin/VenuePages')).VenueBuilderPage }),
+          },
+          { path: 'bookings', lazy: admin('AdminBookingsPage') },
+          { path: 'failures', lazy: admin('AdminFailuresPage') },
+          { path: 'notifications', lazy: admin('AdminNotificationsPage') },
+        ],
+      },
       ...(import.meta.env.DEV
         ? [{ path: 'styleguide', lazy: lazy(() => import('./pages/StyleguidePage')) }]
         : []),

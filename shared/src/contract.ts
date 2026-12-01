@@ -7,9 +7,12 @@ import { z } from 'zod';
 z.config({
   customError: (issue) => {
     if (issue.code === 'too_small' && issue.origin === 'string') {
-      return Number(issue.minimum) <= 1 ? 'This field is required' : `Use at least ${String(issue.minimum)} characters`;
+      return Number(issue.minimum) <= 1
+        ? 'This field is required'
+        : `Use at least ${String(issue.minimum)} characters`;
     }
-    if (issue.code === 'too_big' && issue.origin === 'string') return `Use at most ${String(issue.maximum)} characters`;
+    if (issue.code === 'too_big' && issue.origin === 'string')
+      return `Use at most ${String(issue.maximum)} characters`;
     if (issue.code === 'invalid_format' && issue.format === 'email') return 'Enter a valid email address';
     return undefined;
   },
@@ -234,7 +237,14 @@ export const hold = z.object({
     city: z.string(),
   }),
   seats: z.array(
-    z.object({ seatId: z.number(), section: z.string(), row: z.string(), number: z.number(), tier: z.string(), price: paise }),
+    z.object({
+      seatId: z.number(),
+      section: z.string(),
+      row: z.string(),
+      number: z.number(),
+      tier: z.string(),
+      price: paise,
+    }),
   ),
 });
 
