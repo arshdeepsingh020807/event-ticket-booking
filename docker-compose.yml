@@ -2,11 +2,9 @@
 name: houseful
 
 x-api: &api
+  image: houseful-api:local
   build: { context: ., dockerfile: backend/Dockerfile }
   env_file: .env
-  environment:
-    DB_HOST: mysql
-    DB_PORT: 3306
   depends_on:
     mysql: { condition: service_healthy }
   restart: unless-stopped
@@ -30,12 +28,12 @@ services:
 
   api-1:
     <<: *api
-    environment: { DB_HOST: mysql, DB_PORT: 3306, NODE_LABEL: api-1, RUN_MIGRATIONS: 'true' }
+    environment: { NODE_ENV: development, DB_HOST: mysql, DB_PORT: 3306, NODE_LABEL: api-1, RUN_MIGRATIONS: 'true', PORT: 3000 }
     profiles: ['full']
 
   api-2:
     <<: *api
-    environment: { DB_HOST: mysql, DB_PORT: 3306, NODE_LABEL: api-2 }
+    environment: { NODE_ENV: development, DB_HOST: mysql, DB_PORT: 3306, NODE_LABEL: api-2, PORT: 3000 }
     profiles: ['full']
 
   web:
