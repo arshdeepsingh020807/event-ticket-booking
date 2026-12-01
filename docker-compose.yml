@@ -28,7 +28,15 @@ services:
 
   api-1:
     <<: *api
-    environment: { NODE_ENV: development, DB_HOST: mysql, DB_PORT: 3306, NODE_LABEL: api-1, RUN_MIGRATIONS: 'true', PORT: 3000 }
+    environment:
+      {
+        NODE_ENV: development,
+        DB_HOST: mysql,
+        DB_PORT: 3306,
+        NODE_LABEL: api-1,
+        RUN_MIGRATIONS: 'true',
+        PORT: 3000,
+      }
     profiles: ['full']
 
   api-2:

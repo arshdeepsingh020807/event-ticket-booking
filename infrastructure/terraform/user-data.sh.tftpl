@@ -1,0 +1,46 @@
+#!/bin/bash
+# Boot script: every new instance becomes a working API server without manual steps.
+set -euo pipefail
+exec > >(tee /var/log/houseful-boot.log) 2>&1
+
+dnf install -y docker
+systemctl enable --now docker
+
+param() { aws ssm get-parameter --region ${region} --with-decryption --name "/${name}/$1" --query Parameter.Value --output text; }
+IMAGE="${repository}:$(param image_tag)"
+
+aws ecr get-login-password --region ${region} | docker login --username AWS --password-stdin ${registry}
+docker pull "$IMAGE"
+
+umask 077
+cat > /etc/houseful.env <<ENV
+NODE_ENV=production
+PORT=3000
+LOG_LEVEL=info
+DB_HOST=${db_host}
+DB_PORT=3306
+DB_USER=houseful
+DB_NAME=houseful
+DB_TLS=rds
+DB_POOL_SIZE=${db_pool_size}
+DB_PASSWORD=$(param db_password)
+JWT_SECRET=$(param jwt_secret)
+LOADTEST_KEY=$(param loadtest_key)
+COOKIE_SECURE=true
+HOLD_SECONDS=${hold_seconds}
+RUN_MIGRATIONS=true
+AWS_REGION=${region}
+SNS_TOPIC_ARN=${sns_topic_arn}
+ASG_NAME=${asg_name}
+ALB_ARN_SUFFIX=${alb_suffix}
+TARGET_GROUP_ARN=${tg_arn}
+TARGET_GROUP_ARN_SUFFIX=${tg_suffix}
+RDS_INSTANCE_ID=${rds_identifier}
+ENV
+
+docker run -d --name houseful-api --restart always \
+  --env-file /etc/houseful.env -p 3000:3000 \
+  --stop-timeout 40 \
+  --log-driver awslogs --log-opt awslogs-region=${region} \
+  --log-opt awslogs-group=${log_group} --log-opt awslogs-create-group=false \
+  "$IMAGE"

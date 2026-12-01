@@ -1,0 +1,4 @@
+# Copy to terraform.tfvars (git-ignored) and fill in.
+notification_email = "you@example.com"   # receives booking notifications (confirm the SNS email)
+alert_email        = "you@example.com"   # receives budget and alarm emails
+github_repository  = ""                  # e.g. "your-user/event-ticket-booking" to enable the CI deploy role

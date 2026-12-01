@@ -1,0 +1,44 @@
+# Each skipped check is a deliberate decision for a USD 15 academic deployment that is destroyed after every session.
+# They are listed (with the reason) so reviewers can see what a production deployment would add.
+framework: [terraform]
+compact: true
+quiet: true
+skip-check:
+  # --- Cost: features that bill per month or per request ---
+  - CKV_AWS_68 # CloudFront WAF: ~USD 5/month plus per-request fees
+  - CKV2_AWS_47 # WAF Log4j rule set: no WAF (above)
+  - CKV2_AWS_28 # ALB WAF: ALB is reachable only from CloudFront (prefix list + secret header)
+  - CKV_AWS_157 # RDS Multi-AZ doubles database cost; single-AZ is documented as the availability limit
+  - CKV_AWS_118 # RDS enhanced monitoring: standard 1-minute CloudWatch metrics are enough here
+  - CKV_AWS_129 # RDS log exports create extra CloudWatch Logs ingestion
+  - CKV_AWS_158 # Log group CMK: customer-managed KMS key is USD 1/month; AWS-managed encryption is on
+  - CKV_AWS_337 # SSM SecureString uses the AWS-managed key instead of a USD 1/month CMK
+  - CKV_AWS_136 # ECR uses AES-256 instead of a CMK (same reason)
+  - CKV_AWS_145 # S3 uses SSE-S3 (AES-256) instead of a CMK (same reason)
+  - CKV2_AWS_11 # VPC flow logs: ingestion cost; no regulatory need
+  - CKV_AWS_86 # CloudFront access logs: storage cost; CloudWatch covers the demo
+  - CKV_AWS_91 # ALB access logs: same
+  - CKV_AWS_18 # S3 access logs: same
+  - CKV_AWS_144 # Cross-region replication of a rebuildable static site
+  - CKV_AWS_310 # CloudFront origin failover needs a second origin group
+  # --- No custom domain: CloudFront's default certificate terminates TLS for viewers ---
+  - CKV2_AWS_42 # Custom certificate needs a domain and ACM
+  - CKV_AWS_174 # Default CloudFront certificate cannot set the minimum TLS policy
+  - CKV_AWS_2 # ALB listens on HTTP only; viewers use HTTPS to CloudFront (documented CloudFront->ALB hop)
+  - CKV_AWS_103 # Same listener
+  - CKV2_AWS_20 # Same listener (no HTTPS listener to redirect to)
+  - CKV_AWS_378 # Target group HTTP inside the VPC
+  # --- Architecture decisions explained in docs/architecture ---
+  - CKV_AWS_130 # Public IPs instead of a NAT Gateway (~USD 33/month); app SG admits only the ALB
+  - CKV_AWS_260 # Port 80 is open only to the CloudFront origin-facing prefix list, not 0.0.0.0/0 (false positive)
+  - CKV_AWS_341 # IMDS hop limit 2 is required for the container to reach instance credentials (IMDSv2 enforced)
+  - CKV_AWS_161 # RDS IAM auth not used; password from SSM over verified TLS
+  - CKV_AWS_150 # ALB deletion protection would block terraform destroy after each session
+  - CKV_AWS_293 # RDS deletion protection: same
+  - CKV_AWS_338 # 7-day log retention keeps CloudWatch costs down
+  - CKV_AWS_21 # S3 versioning on a site rebuilt from git on every deploy
+  - CKV2_AWS_61 # No lifecycle rules needed for a few MB of build output
+  - CKV2_AWS_62 # No S3 event consumers
+  - CKV_AWS_374 # Geo restriction: the site is public
+  - CKV_AWS_394 # First two AZs of the region is the intended choice
+  - CKV2_AWS_34 # /houseful/image_tag holds a public git SHA, not a secret (all secrets are SecureString)
