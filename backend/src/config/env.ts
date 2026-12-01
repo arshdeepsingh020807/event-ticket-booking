@@ -36,8 +36,8 @@ const schema = z.object({
   TARGET_GROUP_ARN: z.string().optional(),
   TARGET_GROUP_ARN_SUFFIX: z.string().optional(),
   RDS_INSTANCE_ID: z.string().optional(),
-  /** Label used locally where there is no EC2 metadata service. */
-  NODE_LABEL: z.string().default('local'),
+  /** Fixed instance name for local and test runs. When unset, the API asks the EC2 metadata service. */
+  NODE_LABEL: z.string().min(1).optional(),
   OUTBOX_POLL_MS: z.coerce.number().int().min(200).default(2000),
   ENABLE_TEST_ROUTES: bool.default(false),
 });

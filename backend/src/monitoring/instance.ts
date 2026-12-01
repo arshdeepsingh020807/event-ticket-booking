@@ -19,9 +19,22 @@ async function imds(path: string, token: string): Promise<string> {
   return res.text();
 }
 
-/** Reads the EC2 identity through IMDSv2; anywhere else it falls back to the configured local label. */
-export async function resolveIdentity(fallbackLabel: string, secret: string): Promise<InstanceIdentity> {
+/**
+ * An explicit label always wins, so local and CI runs are deterministic even on hosts that expose a metadata
+ * endpoint (GitHub's Azure runners answer on the same address). Otherwise the EC2 identity comes from IMDSv2.
+ */
+export async function resolveIdentity(
+  configuredLabel: string | undefined,
+  secret: string,
+): Promise<InstanceIdentity> {
   const label = (id: string) => `node-${createHmac('sha256', secret).update(id).digest('hex').slice(0, 8)}`;
+  const local = (id: string) => ({
+    instanceId: id,
+    availabilityZone: 'local',
+    onEc2: false,
+    publicLabel: label(id),
+  });
+  if (configuredLabel) return local(configuredLabel);
   try {
     const tokenRes = await fetch(`${IMDS}/api/token`, {
       method: 'PUT',
@@ -36,11 +49,6 @@ export async function resolveIdentity(fallbackLabel: string, secret: string): Pr
     ]);
     return { instanceId, availabilityZone, onEc2: true, publicLabel: label(instanceId) };
   } catch {
-    return {
-      instanceId: fallbackLabel,
-      availabilityZone: 'local',
-      onEc2: false,
-      publicLabel: label(fallbackLabel),
-    };
+    return local('local');
   }
 }
