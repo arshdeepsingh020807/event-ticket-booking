@@ -126,7 +126,7 @@ function FeaturedCarousel({ events }: { events: EventSummary[] }) {
               >
                 <ChevronLeft className="size-4" aria-hidden />
               </button>
-              <div className="flex items-center gap-1.5 px-1">
+              <div className="flex items-center px-1">
                 {events.map((ev, i) => (
                   <button
                     key={ev.id}
@@ -134,11 +134,15 @@ function FeaturedCarousel({ events }: { events: EventSummary[] }) {
                     onClick={() => setIndex(i)}
                     aria-label={`Show ${ev.title}`}
                     aria-current={i === index}
-                    className={cn(
-                      'h-2 rounded-full transition-all',
-                      i === index ? 'w-6 bg-accent' : 'w-2 bg-line-strong hover:bg-ink-2',
-                    )}
-                  />
+                    className="group flex size-6 items-center justify-center"
+                  >
+                    <span
+                      className={cn(
+                        'h-2 rounded-full transition-all',
+                        i === index ? 'w-6 bg-accent' : 'w-2 bg-line-strong group-hover:bg-ink-2',
+                      )}
+                    />
+                  </button>
                 ))}
               </div>
               <button

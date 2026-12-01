@@ -138,15 +138,16 @@ export default function EventDetailPage() {
 
           <dl className="mt-6 grid gap-4 sm:grid-cols-2">
             {facts.map(({ icon: Icon, label, value }) => (
+              // dt and dd must be direct children of the wrapper, so the icon sits inside the dt.
               <div
                 key={label}
-                className="flex items-start gap-3 rounded-md border border-line bg-surface p-3.5"
+                className="relative rounded-md border border-line bg-surface py-3.5 pr-3.5 pl-11"
               >
-                <Icon className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden />
-                <div>
-                  <dt className="font-mono text-xs tracking-wider text-muted uppercase">{label}</dt>
-                  <dd className="mt-0.5 text-[15px] font-semibold">{value}</dd>
-                </div>
+                <dt className="font-mono text-xs tracking-wider text-muted uppercase">
+                  <Icon className="absolute top-4 left-3.5 size-5 text-accent" aria-hidden />
+                  {label}
+                </dt>
+                <dd className="mt-0.5 text-[15px] font-semibold">{value}</dd>
               </div>
             ))}
           </dl>

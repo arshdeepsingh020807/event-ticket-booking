@@ -1,6 +1,6 @@
 import { Check, ChevronDown, X } from 'lucide-react';
 import { Dialog as D, Select as S, Tabs as T, Toast as Tst } from 'radix-ui';
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useId, useMemo, useState, type ReactNode } from 'react';
 import { cn } from './primitives';
 
 // ---------- Dialog ----------
@@ -85,14 +85,15 @@ export function Select<V extends string>({
   hideLabel = false,
   className,
 }: SelectProps<V>) {
+  const labelId = useId();
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
-      <span className={cn('text-sm font-semibold', hideLabel && 'sr-only')} id={`sel-${label}`}>
+      <span className={cn('text-sm font-semibold', hideLabel && 'sr-only')} id={labelId}>
         {label}
       </span>
       <S.Root value={value} onValueChange={(v) => onChange(v as V)}>
         <S.Trigger
-          aria-labelledby={`sel-${label}`}
+          aria-labelledby={labelId}
           className="inline-flex h-11 w-full items-center justify-between gap-2 rounded-md border border-line-strong bg-surface px-3 text-[15px] text-ink hover:border-ink-2 focus-visible:ring-2 focus-visible:ring-focus/40 data-[state=open]:border-ink"
         >
           <S.Value />

@@ -12,7 +12,7 @@ export default function CreditsPage() {
         resized. Events, artists and organisers shown on this site are fictional and are not connected to the
         people or places in the photos.
       </p>
-      <ul className="mt-8 grid gap-4 sm:grid-cols-2">
+      <ul className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
         {credits.map((c) => (
           <li key={c.key} className="flex gap-4 rounded-lg border border-line bg-surface p-3">
             <div className="aspect-[16/9] w-32 shrink-0 overflow-hidden rounded-md">

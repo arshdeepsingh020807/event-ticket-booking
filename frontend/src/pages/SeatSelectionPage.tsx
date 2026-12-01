@@ -75,7 +75,7 @@ function ActiveHoldBanner({
         <Button variant="outline" size="sm" onClick={onRelease} loading={releasing}>
           Release
         </Button>
-        <ButtonLink to={`/checkout/${holdId}`} size="sm">
+        <ButtonLink to={`/checkout/${holdId}?event=${hold.data.event.slug}`} size="sm">
           Continue to checkout
         </ButtonLink>
       </div>
@@ -184,7 +184,7 @@ function SeatPlanner({ event }: { event: EventDetail }) {
     holdSeats.mutate(selected, {
       onSuccess: (h) => {
         setPicked([]);
-        void navigate(`/checkout/${h.id}`);
+        void navigate(`/checkout/${h.id}?event=${event.slug}`);
       },
       onError: (err) => {
         if (err instanceof ApiError && err.code === 'SEATS_UNAVAILABLE') {

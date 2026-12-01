@@ -10,7 +10,7 @@ import {
   Smartphone,
 } from 'lucide-react';
 import { useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { EventImage } from '../components/events';
 import { Dialog } from '../components/ui/overlays';
 import { Button, ButtonLink, Container, ErrorState, Field, Skeleton, cn } from '../components/ui/primitives';
@@ -118,6 +118,7 @@ type FieldErrors = Partial<Record<'name' | 'email' | 'phone', string | undefined
 
 export default function CheckoutPage() {
   const { holdId = '' } = useParams();
+  const [params] = useSearchParams();
   const navigate = useNavigate();
   const { data: me, isPending: meLoading } = useMe();
   const hold = useHold(holdId);
@@ -184,7 +185,7 @@ export default function CheckoutPage() {
   }
 
   const data = hold.data;
-  const eventSlug = data?.event.slug;
+  const eventSlug = data?.event.slug ?? params.get('event')?.match(/^[a-z0-9-]+$/)?.[0];
 
   return (
     <Container className="py-8">
