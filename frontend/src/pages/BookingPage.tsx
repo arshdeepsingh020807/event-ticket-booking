@@ -13,7 +13,7 @@ import {
   buttonClass,
 } from '../components/ui/primitives';
 import { useBooking, useCancelBooking, useMe } from '../hooks/queries';
-import { formatStamp } from '../lib/format';
+import { formatStamp } from '../utils/format';
 
 const notification = {
   PENDING: { tone: 'marigold', label: 'Queued — sending shortly' },

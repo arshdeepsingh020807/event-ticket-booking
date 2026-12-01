@@ -3,7 +3,7 @@ import QRCode from 'qrcode';
 import type { Booking } from '@houseful/shared';
 
 /** The QR carries only the random ticket code: no names, emails or prices. */
-export const qrPayload = (booking: Pick<Booking, 'ticketCode'>) => `HOUSEFUL:${booking.ticketCode}`;
+const qrPayload = (booking: Pick<Booking, 'ticketCode'>) => `HOUSEFUL:${booking.ticketCode}`;
 
 export const qrSvg = (booking: Pick<Booking, 'ticketCode'>) =>
   QRCode.toString(qrPayload(booking), {

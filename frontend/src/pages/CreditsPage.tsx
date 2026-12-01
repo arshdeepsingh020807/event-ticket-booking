@@ -1,5 +1,5 @@
 import credits from '../data/image-credits.json';
-import { EventImage } from '../components/events';
+import { EventImage } from '../components/events/EventImage';
 import { Container } from '../components/ui/primitives';
 
 /** Attribution for every event photo, as their Creative Commons licences require. */

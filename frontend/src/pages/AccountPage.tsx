@@ -2,7 +2,7 @@ import { profileBody, type Booking } from '@houseful/shared';
 import { ChevronRight, Download, Ticket } from 'lucide-react';
 import { useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router';
-import { DateBlock } from '../components/events';
+import { DateBlock } from '../components/events/EventMeta';
 import { Tabs, useToast } from '../components/ui/overlays';
 import {
   Badge,
@@ -15,7 +15,7 @@ import {
   Skeleton,
 } from '../components/ui/primitives';
 import { useAuthMutations, useBookings, useMe } from '../hooks/queries';
-import { formatINR, formatTime } from '../lib/format';
+import { formatINR, formatTime } from '../utils/format';
 
 type Tab = 'upcoming' | 'past' | 'cancelled' | 'profile';
 const TABS: readonly Tab[] = ['upcoming', 'past', 'cancelled', 'profile'];

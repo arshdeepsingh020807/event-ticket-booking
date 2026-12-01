@@ -2,7 +2,7 @@ import { eventBody, eventStatuses, resolveTier, type EventStatus, type TierRule 
 import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { EventImage } from '../../components/events';
+import { EventImage } from '../../components/events/EventImage';
 import { toSeats } from '../../components/seatmap/geometry';
 import { previewSeatMap } from '../../components/seatmap/preview';
 import { SeatMapView } from '../../components/seatmap/SeatMapView';
@@ -10,8 +10,8 @@ import { Select, useToast } from '../../components/ui/overlays';
 import { Button, ButtonLink, Field, IconButton, Skeleton, cn } from '../../components/ui/primitives';
 import { useAdminVenues, useCreateEvent } from '../../hooks/admin';
 import { useFilters } from '../../hooks/queries';
-import { imageKeys } from '../../lib/images';
-import { AdminHeader } from '../../layouts/AdminLayout';
+import { imageKeys } from '../../utils/images';
+import { AdminHeader } from '../../components/admin/AdminHeader';
 
 const PALETTE = ['#C8341B', '#0F766E', '#1D4ED8', '#B7791F', '#7C3AED', '#BE185D'];
 const statusLabel: Record<EventStatus, string> = {

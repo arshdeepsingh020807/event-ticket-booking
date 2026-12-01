@@ -11,13 +11,13 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
-import { EventImage } from '../components/events';
+import { EventImage } from '../components/events/EventImage';
 import { Dialog } from '../components/ui/overlays';
 import { Button, ButtonLink, Container, ErrorState, Field, Skeleton, cn } from '../components/ui/primitives';
 import { newIdempotencyKey, useConfirmBooking, useHold, useMe, type TimedHold } from '../hooks/queries';
 import { useNow } from '../hooks/useNow';
-import { ApiError } from '../lib/api';
-import { formatCountdown, formatDay, formatINR, formatTime } from '../lib/format';
+import { ApiError } from '../services/api';
+import { formatCountdown, formatDay, formatINR, formatTime } from '../utils/format';
 
 const steps = ['Seats', 'Details', 'Payment', 'Done'] as const;
 

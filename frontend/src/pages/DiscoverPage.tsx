@@ -3,11 +3,11 @@ import { CalendarSearch, ChevronLeft, ChevronRight, SlidersHorizontal, X } from 
 import { Slider } from 'radix-ui';
 import { useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
-import { EventCard, EventCardSkeleton } from '../components/events';
+import { EventCard, EventCardSkeleton } from '../components/events/EventCard';
 import { Dialog, Select } from '../components/ui/overlays';
 import { Button, Container, EmptyState, ErrorState, cn } from '../components/ui/primitives';
 import { useEvents, useFilters } from '../hooks/queries';
-import { formatDay } from '../lib/format';
+import { formatDay } from '../utils/format';
 
 const PAGE_SIZE = 12;
 const PRICE_MAX = 5000;

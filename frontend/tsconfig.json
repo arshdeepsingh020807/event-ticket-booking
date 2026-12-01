@@ -10,5 +10,5 @@
     "customConditions": ["development"],
     "types": ["vite/client", "@testing-library/jest-dom/vitest"]
   },
-  "include": ["src", "scripts", "vite.config.ts"]
+  "include": ["src", "tests", "scripts", "vite.config.ts"]
 }

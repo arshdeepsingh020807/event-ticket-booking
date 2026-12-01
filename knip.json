@@ -1,0 +1,21 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    ".": {},
+    "shared": {
+      "project": ["src/**/*.ts"]
+    },
+    "backend": {
+      "entry": ["tests/**/*.ts"],
+      "project": ["src/**/*.ts", "seeds/**/*.ts", "tests/**/*.ts"]
+    },
+    "frontend": {
+      "entry": ["src/pages/**/*.tsx", "scripts/*.ts", "tests/**/*.{ts,tsx}"],
+      "project": ["src/**/*.{ts,tsx}", "scripts/**/*.ts", "tests/**/*.{ts,tsx}"]
+    },
+    "e2e": {
+      "entry": ["tests/**/*.ts"],
+      "project": ["tests/**/*.ts"]
+    }
+  }
+}

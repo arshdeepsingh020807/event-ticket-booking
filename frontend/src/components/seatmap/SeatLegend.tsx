@@ -1,5 +1,5 @@
 import type { SeatMap } from '@houseful/shared';
-import { formatINR } from '../../lib/format';
+import { formatINR } from '../../utils/format';
 import { cn } from '../ui/primitives';
 
 function Swatch({

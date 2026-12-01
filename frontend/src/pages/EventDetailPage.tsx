@@ -11,11 +11,12 @@ import {
   UserRound,
 } from 'lucide-react';
 import { useParams } from 'react-router';
-import { AvailabilityMeter, DateBlock, EventImage, FlashCountdown } from '../components/events';
+import { AvailabilityMeter, DateBlock, FlashCountdown } from '../components/events/EventMeta';
+import { EventImage } from '../components/events/EventImage';
 import { MiniMap } from '../components/seatmap/MiniMap';
 import { Badge, ButtonLink, Container, ErrorState, Skeleton } from '../components/ui/primitives';
 import { useEvent, useSeatMap } from '../hooks/queries';
-import { formatFullDate, formatINR, formatTime } from '../lib/format';
+import { formatFullDate, formatINR, formatTime } from '../utils/format';
 
 const venueKind = { THEATRE: 'Theatre', STADIUM: 'Stadium', ARENA: 'Indoor arena' } as const;
 

@@ -1,13 +1,8 @@
 import { CalendarSearch, Lock, Ticket } from 'lucide-react';
 import { useState } from 'react';
 import type { EventSummary } from '@houseful/shared';
-import {
-  AvailabilityMeter,
-  DateBlock,
-  EventCard,
-  EventCardSkeleton,
-  FlashCountdown,
-} from '../components/events';
+import { AvailabilityMeter, DateBlock, FlashCountdown } from '../components/events/EventMeta';
+import { EventCard, EventCardSkeleton } from '../components/events/EventCard';
 import { SeatLegend } from '../components/seatmap/SeatLegend';
 import { Dialog, Select, Tabs, useToast } from '../components/ui/overlays';
 import {

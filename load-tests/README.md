@@ -2,13 +2,13 @@
 
 Locust scenarios for the flash-sale demonstration. Run them **only against infrastructure you own**.
 
-| Scenario | File | What it shows |
-|---|---|---|
-| Smoke | `scenarios/smoke.py` | 20 users for 45 s; checks the wiring |
+| Scenario              | File                      | What it shows                                                                      |
+| --------------------- | ------------------------- | ---------------------------------------------------------------------------------- |
+| Smoke                 | `scenarios/smoke.py`      | 20 users for 45 s; checks the wiring                                               |
 | Fixed vs auto-scaling | `scenarios/fixed_load.py` | Same steady load twice: ASG pinned at 1, then free to scale (`USERS`, default 400) |
-| Flash sale | `scenarios/flash_sale.py` | 50 → 100 → 250 → 500 → 1,000 users, then back down (30 min) |
-| Seat contention | `scenarios/contention.py` | 200 users fighting over the first `CONTENDED_SEATS` seats |
-| Scale-in | `scenarios/scale_in.py` | High load, then a sharp drop held long enough for scale-in |
+| Flash sale            | `scenarios/flash_sale.py` | 50 → 100 → 250 → 500 → 1,000 users, then back down (30 min)                        |
+| Seat contention       | `scenarios/contention.py` | 200 users fighting over the first `CONTENDED_SEATS` seats                          |
+| Scale-in              | `scenarios/scale_in.py`   | High load, then a sharp drop held long enough for scale-in                         |
 
 ```bash
 cd load-tests

@@ -15,8 +15,8 @@ import { AuditRepository } from './repositories/audit-repository.js';
 import { BookingRepository } from './repositories/booking-repository.js';
 import { CatalogRepository } from './repositories/catalog-repository.js';
 import { UserRepository } from './repositories/user-repository.js';
-import { apiRouter, healthRouter } from './routes/index.js';
-import { buildOpenApi } from './docs/openapi.js';
+import { apiRoutes, healthRoutes } from './routes/index.js';
+import { buildOpenApi } from './openapi/openapi.js';
 import { AdminService } from './services/admin-service.js';
 import { AuthService } from './services/auth-service.js';
 import { BookingService } from './services/booking-service.js';
@@ -43,7 +43,7 @@ export function createApp({ env, db, logger, identity, nodeStats, isDraining = (
   const catalog = new CatalogService(catalogRepo);
 
   app.use(requestContext(identity.publicLabel));
-  app.use('/api/health', healthRouter(db, isDraining));
+  app.use('/api/health', healthRoutes(db, isDraining));
   app.use(
     pinoHttp({
       logger,
@@ -70,12 +70,11 @@ export function createApp({ env, db, logger, identity, nodeStats, isDraining = (
   app.use('/api', csrf(env));
   app.use(
     '/api',
-    apiRouter({
+    apiRoutes({
       env,
       db,
       identity,
       limits,
-      isDraining,
       openapi: buildOpenApi(),
       auth: new AuthService(new UserRepository(db)),
       catalog,

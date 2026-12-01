@@ -3,17 +3,13 @@ import { Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import type { z } from 'zod';
-import { EventImage } from '../components/events';
-import { Logo } from '../layouts/SiteLayout';
+import { EventImage } from '../components/events/EventImage';
+import { Logo } from '../components/layout/Logo';
 import { Button, Field } from '../components/ui/primitives';
 import { useToast } from '../components/ui/overlays';
 import { useAuthMutations, useMe } from '../hooks/queries';
-import { ApiError } from '../lib/api';
-
-/** Only same-site paths are accepted, so ?next= can never send a signed-in user to another website. */
-export function safeNext(raw: string | null): string {
-  return raw && raw.startsWith('/') && !raw.startsWith('//') && !raw.startsWith('/\\') ? raw : '/';
-}
+import { ApiError } from '../services/api';
+import { safeNext } from '../utils/navigation';
 
 type Errors = Partial<Record<'name' | 'email' | 'password' | 'form', string | undefined>>;
 
@@ -168,4 +164,5 @@ function AuthPage({ mode }: { mode: 'login' | 'register' }) {
 }
 
 export const LoginPage = () => <AuthPage mode="login" />;
+
 export const RegisterPage = () => <AuthPage mode="register" />;

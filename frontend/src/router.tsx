@@ -8,11 +8,6 @@ const lazy = (load: () => Promise<{ default: React.ComponentType }>) => async ()
   Component: (await load()).default,
 });
 
-type AdminPages = typeof import('./pages/admin/AdminPages');
-const admin = (name: keyof AdminPages) => async () => ({
-  Component: (await import('./pages/admin/AdminPages'))[name],
-});
-
 const routes: RouteObject[] = [
   {
     element: <SiteLayout />,
@@ -31,25 +26,25 @@ const routes: RouteObject[] = [
         lazy: async () => ({ Component: (await import('./pages/AuthPage')).RegisterPage }),
       },
       { path: 'credits', lazy: lazy(() => import('./pages/CreditsPage')) },
-      { path: 'monitor', lazy: lazy(() => import('./pages/monitor/MonitorPage')) },
+      { path: 'monitor', lazy: lazy(() => import('./pages/MonitorPage')) },
       {
         path: 'admin',
         element: <AdminLayout />,
         children: [
-          { index: true, lazy: admin('AdminOverviewPage') },
-          { path: 'events', lazy: admin('AdminEventsPage') },
+          { index: true, lazy: lazy(() => import('./pages/admin/AdminOverviewPage')) },
+          { path: 'events', lazy: lazy(() => import('./pages/admin/AdminEventsPage')) },
           { path: 'events/new', lazy: lazy(() => import('./pages/admin/EventCreatorPage')) },
           {
             path: 'venues',
-            lazy: async () => ({ Component: (await import('./pages/admin/VenuePages')).AdminVenuesPage }),
+            lazy: lazy(() => import('./pages/admin/AdminVenuesPage')),
           },
           {
             path: 'venues/new',
-            lazy: async () => ({ Component: (await import('./pages/admin/VenuePages')).VenueBuilderPage }),
+            lazy: lazy(() => import('./pages/admin/VenueBuilderPage')),
           },
-          { path: 'bookings', lazy: admin('AdminBookingsPage') },
-          { path: 'failures', lazy: admin('AdminFailuresPage') },
-          { path: 'notifications', lazy: admin('AdminNotificationsPage') },
+          { path: 'bookings', lazy: lazy(() => import('./pages/admin/AdminBookingsPage')) },
+          { path: 'failures', lazy: lazy(() => import('./pages/admin/AdminFailuresPage')) },
+          { path: 'notifications', lazy: lazy(() => import('./pages/admin/AdminNotificationsPage')) },
         ],
       },
       ...(import.meta.env.DEV

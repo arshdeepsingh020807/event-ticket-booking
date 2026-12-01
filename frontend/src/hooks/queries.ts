@@ -15,9 +15,9 @@ import type {
   SeatMap,
   User,
 } from '@houseful/shared';
-import { api, ApiError, apiPage, newIdempotencyKey } from '../lib/api';
+import { api, ApiError, apiPage, newIdempotencyKey } from '../services/api';
 
-export const keys = {
+const keys = {
   me: ['me'] as const,
   filters: ['filters'] as const,
   events: (q: Partial<EventListQuery>) => ['events', q] as const,

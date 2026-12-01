@@ -4,8 +4,8 @@ import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router/dom';
 import { router } from './router';
 import { ToastProvider } from './components/ui/overlays';
-import { ApiError } from './lib/api';
-import { applyTheme } from './lib/theme';
+import { ApiError } from './services/api';
+import { applyTheme } from './utils/theme';
 import './styles/index.css';
 
 applyTheme();

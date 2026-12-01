@@ -10,7 +10,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from 'react';
-import { formatINR } from '../../lib/format';
+import { formatINR } from '../../utils/format';
 import { IconButton, cn } from '../ui/primitives';
 import {
   clamp,

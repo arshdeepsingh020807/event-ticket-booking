@@ -1,5 +1,5 @@
 import type { Booking } from '@houseful/shared';
-import { formatFullDate, formatINR, formatTime } from '../lib/format';
+import { formatFullDate, formatINR, formatTime } from '../utils/format';
 import { Badge, cn } from './ui/primitives';
 
 const statusTone = { CONFIRMED: 'success', CANCELLED: 'danger' } as const;

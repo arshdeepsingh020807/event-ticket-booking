@@ -6,9 +6,9 @@ import type { Env } from '../config/env.js';
 import type { Db, Row } from '../db/pool.js';
 import { AppError } from '../utils/errors.js';
 
-export const SESSION_COOKIE = 'hf_session';
-export const CSRF_COOKIE = 'hf_csrf';
-export const CSRF_HEADER = 'x-csrf-token';
+const SESSION_COOKIE = 'hf_session';
+const CSRF_COOKIE = 'hf_csrf';
+const CSRF_HEADER = 'x-csrf-token';
 const ISSUER = 'houseful';
 
 interface SessionClaims {

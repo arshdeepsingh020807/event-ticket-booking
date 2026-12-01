@@ -39,6 +39,7 @@ jobs:
       - run: npm test -w frontend
       - run: npm run build
       - run: npm run check:contrast -w frontend
+      - run: npm run knip
 
   integration:
     name: Integration and concurrency tests (MySQL 8.4)

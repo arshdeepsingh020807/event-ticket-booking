@@ -17,8 +17,8 @@ import {
   useSeatMap,
 } from '../hooks/queries';
 import { useNow } from '../hooks/useNow';
-import { ApiError } from '../lib/api';
-import { formatCountdown, formatDay, formatINR, formatTime } from '../lib/format';
+import { ApiError } from '../services/api';
+import { formatCountdown, formatDay, formatINR, formatTime } from '../utils/format';
 
 const storageKey = (eventId: number) => `hf-selection-${eventId}`;
 

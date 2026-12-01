@@ -24,7 +24,7 @@ const sizes = {
   lg: 'h-13 px-6 text-base gap-2.5',
 } as const;
 
-export type ButtonVariant = keyof typeof variants;
+type ButtonVariant = keyof typeof variants;
 interface ButtonStyle {
   variant?: ButtonVariant | undefined;
   size?: keyof typeof sizes | undefined;

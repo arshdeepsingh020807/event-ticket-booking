@@ -19,10 +19,12 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { EventCard, EventCardSkeleton, EventImage, FlashCountdown } from '../components/events';
+import { EventCard, EventCardSkeleton } from '../components/events/EventCard';
+import { EventImage } from '../components/events/EventImage';
+import { FlashCountdown } from '../components/events/EventMeta';
 import { ButtonLink, Container, ErrorState, SectionHeading, Skeleton, cn } from '../components/ui/primitives';
 import { useEvents, useFilters, useMe } from '../hooks/queries';
-import { formatFullDate, formatINR, formatTime } from '../lib/format';
+import { formatFullDate, formatINR, formatTime } from '../utils/format';
 
 const categoryIcons: Record<string, LucideIcon> = {
   concerts: Music,

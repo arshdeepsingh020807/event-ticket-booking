@@ -13,7 +13,7 @@ import type {
   NotificationRow,
   VenueBody,
 } from '@houseful/shared';
-import { api, apiPage } from '../lib/api';
+import { api, apiPage } from '../services/api';
 import { toSearch } from './queries';
 
 const k = {
