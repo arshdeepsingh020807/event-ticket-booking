@@ -24,6 +24,9 @@ RUN npm ci --ignore-scripts --omit=dev --workspace=shared --workspace=backend &&
 
 FROM node:24.22.3-bookworm-slim
 ENV NODE_ENV=production PORT=3000
+# Patch OS packages from the base image, and drop npm/npx, which the running API never uses.
+RUN apt-get update && apt-get -y upgrade && rm -rf /var/lib/apt/lists/* \
+  && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 WORKDIR /app
 COPY --from=deps /app/node_modules node_modules
 COPY --from=build /app/shared/package.json shared/package.json

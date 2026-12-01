@@ -42,9 +42,11 @@ export default tseslint.config(
     rules: { ...reactHooks.configs.recommended.rules },
   },
   { files: ['**/*.js', '**/*.mjs'], ...tseslint.configs.disableTypeChecked },
+  // Command-line scripts report through the console by design.
+  { files: ['**/scripts/**/*.ts'], rules: { 'no-console': 'off' } },
   {
     // Tests assert on untyped JSON responses; the type-safety rules for `any` add noise there without catching bugs.
-    files: ['**/tests/**/*.ts', '**/*.test.ts', 'e2e/**/*.ts'],
+    files: ['**/tests/**/*.ts', '**/*.test.{ts,tsx}', 'e2e/**/*.ts'],
     rules: {
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-member-access': 'off',
