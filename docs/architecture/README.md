@@ -114,7 +114,7 @@ stateDiagram-v2
   [*] --> AVAILABLE
   AVAILABLE --> HELD: hold (row-locked, all-or-nothing)
   HELD --> AVAILABLE: buyer releases / picks other seats
-  HELD --> AVAILABLE: held_until passes (read as free immediately;<br/>maintenance job tidies later)
+  HELD --> AVAILABLE: held_until passes (read as free immediately,<br/>maintenance job tidies later)
   HELD --> BOOKED: confirm (owner, not expired, idempotent)
   BOOKED --> AVAILABLE: cancellation (until 24 h before the event)
 ```

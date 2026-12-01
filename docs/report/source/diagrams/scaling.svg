@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 420" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#17140f">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#48423a"/></marker></defs>
+<rect width="1000" height="420" fill="#fff"/><text x="20" y="28" font-size="13" fill="#c8341b" font-weight="700">SCALE OUT</text>
+<rect x="20" y="40" width="172" height="70" rx="8" fill="#f2ede4" stroke="#48423a" stroke-width="1.6"/>
+<text x="106.0" y="71.0" text-anchor="middle" font-weight="700">Traffic rises</text>
+<text x="106.0" y="89.0" text-anchor="middle" font-size="12" fill="#48423a">flash sale starts</text>
+<rect x="218" y="40" width="172" height="70" rx="8" fill="#f2ede4" stroke="#48423a" stroke-width="1.6"/>
+<text x="304.0" y="62.0" text-anchor="middle" font-weight="700">CloudWatch</text>
+<text x="304.0" y="80.0" text-anchor="middle" font-size="12" fill="#48423a">1-minute metrics</text>
+<text x="304.0" y="98.0" text-anchor="middle" font-size="12" fill="#48423a">CPU · requests/target</text>
+<rect x="416" y="40" width="172" height="70" rx="8" fill="#fbefeb" stroke="#c8341b" stroke-width="1.6"/>
+<text x="502.0" y="62.0" text-anchor="middle" font-weight="700">Target tracking</text>
+<text x="502.0" y="80.0" text-anchor="middle" font-size="12" fill="#48423a">CPU &gt; 60% or</text>
+<text x="502.0" y="98.0" text-anchor="middle" font-size="12" fill="#48423a">requests &gt; target</text>
+<rect x="614" y="40" width="172" height="70" rx="8" fill="#fbefeb" stroke="#c8341b" stroke-width="1.6"/>
+<text x="700.0" y="71.0" text-anchor="middle" font-weight="700">ASG desired +1</text>
+<text x="700.0" y="89.0" text-anchor="middle" font-size="12" fill="#48423a">up to max 3</text>
+<rect x="812" y="40" width="172" height="70" rx="8" fill="#f2ede4" stroke="#48423a" stroke-width="1.6"/>
+<text x="898.0" y="62.0" text-anchor="middle" font-weight="700">Launch template</text>
+<text x="898.0" y="80.0" text-anchor="middle" font-size="12" fill="#48423a">boots EC2: Docker,</text>
+<text x="898.0" y="98.0" text-anchor="middle" font-size="12" fill="#48423a">SSM secrets, image</text>
+<path d="M192 75L216 75" fill="none" stroke="#48423a" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M390 75L414 75" fill="none" stroke="#48423a" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M588 75L612 75" fill="none" stroke="#48423a" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M786 75L810 75" fill="none" stroke="#48423a" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="812" y="150" width="172" height="70" rx="8" fill="#f2ede4" stroke="#48423a" stroke-width="1.6"/>
+<text x="898.0" y="172.0" text-anchor="middle" font-weight="700">ALB health check</text>
+<text x="898.0" y="190.0" text-anchor="middle" font-size="12" fill="#48423a">/api/health/ready</text>
+<text x="898.0" y="208.0" text-anchor="middle" font-size="12" fill="#48423a">2 passes × 10 s</text>
+<rect x="614" y="150" width="172" height="70" rx="8" fill="#eaf3ec" stroke="#2f7d45" stroke-width="1.6"/>
+<text x="700.0" y="181.0" text-anchor="middle" font-weight="700">Receives traffic</text>
+<text x="700.0" y="199.0" text-anchor="middle" font-size="12" fill="#48423a">after 180 s warm-up</text>
+<path d="M898 110L898 148" fill="none" stroke="#48423a" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M812 185L788 185" fill="none" stroke="#48423a" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="20" y1="250" x2="984" y2="250" stroke="#e3dccf" stroke-width="1.5"/>
+<text x="20" y="282" font-size="13" fill="#c8341b" font-weight="700">SCALE IN</text>
+<rect x="20" y="300" width="172" height="70" rx="8" fill="#f2ede4" stroke="#48423a" stroke-width="1.6"/>
+<text x="106.0" y="322.0" text-anchor="middle" font-weight="700">Load falls</text>
+<text x="106.0" y="340.0" text-anchor="middle" font-size="12" fill="#48423a">both policies below</text>
+<text x="106.0" y="358.0" text-anchor="middle" font-size="12" fill="#48423a">target ~15 min</text>
+<rect x="218" y="300" width="172" height="70" rx="8" fill="#fbefeb" stroke="#c8341b" stroke-width="1.6"/>
+<text x="304.0" y="331.0" text-anchor="middle" font-weight="700">ASG desired −1</text>
+<text x="304.0" y="349.0" text-anchor="middle" font-size="12" fill="#48423a">down to min 1</text>
+<rect x="416" y="300" width="172" height="70" rx="8" fill="#f2ede4" stroke="#48423a" stroke-width="1.6"/>
+<text x="502.0" y="322.0" text-anchor="middle" font-weight="700">ALB deregisters</text>
+<text x="502.0" y="340.0" text-anchor="middle" font-size="12" fill="#48423a">the instance,</text>
+<text x="502.0" y="358.0" text-anchor="middle" font-size="12" fill="#48423a">30 s drain</text>
+<rect x="614" y="300" width="172" height="70" rx="8" fill="#f2ede4" stroke="#48423a" stroke-width="1.6"/>
+<text x="700.0" y="322.0" text-anchor="middle" font-weight="700">SIGTERM</text>
+<text x="700.0" y="340.0" text-anchor="middle" font-size="12" fill="#48423a">readiness → 503,</text>
+<text x="700.0" y="358.0" text-anchor="middle" font-size="12" fill="#48423a">no new requests</text>
+<rect x="812" y="300" width="172" height="70" rx="8" fill="#eaf3ec" stroke="#2f7d45" stroke-width="1.6"/>
+<text x="898.0" y="322.0" text-anchor="middle" font-weight="700">Graceful exit</text>
+<text x="898.0" y="340.0" text-anchor="middle" font-size="12" fill="#48423a">finish requests, stop</text>
+<text x="898.0" y="358.0" text-anchor="middle" font-size="12" fill="#48423a">worker, close pool</text>
+<path d="M192 335L216 335" fill="none" stroke="#48423a" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M390 335L414 335" fill="none" stroke="#48423a" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M588 335L612 335" fill="none" stroke="#48423a" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M786 335L810 335" fill="none" stroke="#48423a" stroke-width="1.6" marker-end="url(#a)"/></svg>

@@ -18,6 +18,8 @@ __pycache__/
 .DS_Store
 *.log
 load-tests/results/*
+!load-tests/results/local/
+!load-tests/results/local-archive/
 !load-tests/results/.gitkeep
 !load-tests/results/*.json
 !load-tests/results/*.csv

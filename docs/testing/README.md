@@ -17,8 +17,13 @@ Numbers in this document are from actual runs and are updated when suites change
 | Infrastructure                         | `terraform validate`, tflint, checkov                           | 160 checks | Passed (skips justified in `.checkov.yaml`)  |
 | Dependencies and image                 | `npm audit` (production), Trivy (HIGH/CRITICAL)                 | —          | 0 findings                                   |
 
-**Not yet executed:** everything that needs the real AWS deployment (scaling, ALB behaviour, SNS delivery,
-CloudWatch data, load tests). These are listed under [AWS verification](#aws-verification-pending).
+**Load tests on the local stack** (nginx + API containers capped at 1 CPU each, 10 runs, 214,870 requests): even 50/50
+split, a second server cut p99 latency 3× in a steady sale and 6× in a sign-up burst, zero failed requests when a server
+stopped mid-sale (after the nginx timeout fix those runs exposed), and no seat sold twice. Details and charts are in
+Chapter 13 of the [project report](../report/Houseful-Project-Report.pdf); raw data is in `load-tests/results/local/`.
+
+**Not yet executed:** everything that needs the real AWS deployment (auto-scaling, ALB behaviour, SNS delivery,
+CloudWatch data). These are listed under [AWS verification](#aws-verification-pending).
 
 ## Concurrency and correctness
 
@@ -99,4 +104,4 @@ Planned once the stack is deployed. Results will be recorded here:
 - An SNS email arrives for a booking; a failed publish retries and never affects the booking.
 - CloudWatch metrics appear in the dashboard and the cloud monitor.
 - Scale-out under load, scale-in afterwards, and replacement of a terminated instance.
-- Load-test comparison of fixed capacity against auto-scaling (see [load tests](../../load-tests/README.md)).
+- Load-test comparison of fixed capacity against auto-scaling on AWS (see [load tests](../../load-tests/README.md)).

@@ -1,0 +1,586 @@
+<style>
+section.chapter { break-before: auto; }
+section.chapter > .eyebrow:first-child { margin-top: 10mm; }
+section.chapter.first { break-before: page; }
+section.chapter.first > .eyebrow:first-child { margin-top: 0; }
+figure.img img { width: auto; max-width: 100%; max-height: 92mm; margin: 0 auto; }
+figure.img.wide img { max-height: none; width: 100%; }
+.grid2 figure.img img { max-height: 70mm; }
+</style>
+<div class="cover">
+  <div>
+    <div class="band"></div>
+    <p class="brand" style="margin-top:8mm">houseful</p>
+  </div>
+  <div>
+    <p class="eyebrow">Cloud Computing · Project Report</p>
+    <h1>Auto-Scaling Event Ticket Booking System with Load Balancing on AWS</h1>
+    <p class="sub">A flash-sale ticketing platform whose stateless API servers sit behind a load balancer, scale
+    horizontally, and never sell one seat twice, verified with automated tests and measured load experiments.</p>
+  </div>
+  <div class="meta">
+    Arshdeep Singh<br>
+    Source code: github.com/arshdeepsingh020807/event-ticket-booking<br>
+    December 2026
+  </div>
+</div>
+
+<h1 style="font-size:16pt">Abstract</h1>
+<p>Ticket sales for popular events produce sudden traffic spikes: thousands of buyers arrive in the same minute and
+compete for the same seats. A system for this must do two things at once: <strong>scale out</strong> so that pages stay
+fast, and stay <strong>correct</strong> so that no seat is sold twice, even when requests for the same seat land on
+different servers.</p>
+<p>This project builds <em>Houseful</em>, a complete booking website (React frontend, Node.js/Express API, MySQL) and
+designs its deployment on AWS: CloudFront, an Application Load Balancer, an EC2 Auto Scaling Group with target-tracking
+policies, RDS MySQL, SNS and CloudWatch, all written as Terraform code. Correctness comes from the database, not from any
+one server: seat rows are locked with <code>SELECT … FOR UPDATE</code>, holds expire by the database clock, and payments use
+idempotency keys.</p>
+<p>The system was verified with 90 unit and integration tests, 19 browser tests and deliberate “mutation” checks.
+In a race of 1,000 simultaneous buyers for one seat, exactly one succeeded. To stay within budget the cloud stack was
+<strong>not provisioned</strong>; its Terraform passes <code>validate</code>, tflint and checkov. Load balancing and
+horizontal scaling were instead measured on a local stand-in (nginx in front of API containers capped at one CPU each)
+with Locust virtual users. Requests were split 50/50; a second server cut 99th-percentile response time by 3× in a steady sale and 6× in a sign-up burst; after a load-balancer timeout fix found by these tests, a server could fail and rejoin with zero failed requests; and across 214,870 requests no seat was sold twice.</p>
+
+<h2>Contents</h2>
+<div class="toc">
+  <div><span>1</span>Introduction</div>
+  <div><span>2</span>Requirements</div>
+  <div><span>3</span>Technology stack</div>
+  <div><span>4</span>System architecture</div>
+  <div><span>5</span>Load balancing</div>
+  <div><span>6</span>Auto-scaling design</div>
+  <div><span>7</span>Database design</div>
+  <div><span>8</span>Concurrency control</div>
+  <div><span>9</span>Notifications and monitoring</div>
+  <div><span>10</span>Security</div>
+  <div><span>11</span>User interface</div>
+  <div><span>12</span>Testing</div>
+  <div><span>13</span>Load testing and results</div>
+  <div><span>14</span>Cost analysis</div>
+  <div><span>15</span>Infrastructure as code and CI/CD</div>
+  <div><span>16</span>Limitations and future work</div>
+  <div><span>17</span>Conclusion</div>
+  <div><span>R</span>References</div>
+</div>
+
+<section class="chapter first">
+<p class="eyebrow">Chapter 1</p>
+<h1><span class="num">1</span>Introduction</h1>
+<h2>1.1 Problem</h2>
+<p>When tickets for a major concert or cricket match go on sale, traffic jumps from almost nothing to its peak within
+seconds, then falls away. Provisioning enough servers for the peak all year is wasteful; provisioning for the average
+fails during the sale. Cloud elasticity, adding servers when load rises and removing them when it falls, is the natural
+answer, but it creates a second problem. Once many servers handle requests in parallel, two buyers clicking the same
+seat may be served by different machines at the same instant. Any check-then-update logic inside one server cannot see
+the other, and the seat can be sold twice.</p>
+<h2>1.2 Objectives</h2>
+<ol>
+  <li>Build a complete, usable ticket booking website: discovery, interactive seat maps, timed seat holds, checkout, e-tickets and an admin console.</li>
+  <li>Make the API servers <strong>stateless</strong>, so that a load balancer can send any request to any server.</li>
+  <li>Guarantee in the database that a seat can never be held or booked twice, whichever server handles each request.</li>
+  <li>Design the AWS deployment with a load balancer, auto-scaling, a managed database, notifications and monitoring, as reproducible Terraform code within a USD 15 budget.</li>
+  <li>Measure the effect of load balancing and horizontal scaling with virtual users, and report only measured results.</li>
+</ol>
+<h2>1.3 Scope</h2>
+<p>Payment is simulated (“demo payment, no money is charged”). Events are fictional. The AWS stack was designed,
+validated and costed but not provisioned; Chapter 13 explains how its behaviour was reproduced and measured locally.</p>
+</section>
+
+<section class="chapter">
+<p class="eyebrow">Chapter 2</p>
+<h1><span class="num">2</span>Requirements</h1>
+<h2>2.1 Functional</h2>
+<table>
+  <thead><tr><th>Area</th><th>Requirement</th></tr></thead>
+  <tbody>
+    <tr><td>Discovery</td><td>Search, filter by category, city, date, price and flash sale; sort; paginate; event pages with tier prices and live availability.</td></tr>
+    <tr><td>Seat selection</td><td>Interactive seat map for theatre, stadium and arena layouts; up to 6 seats; keyboard access; live updates of seats taken by others.</td></tr>
+    <tr><td>Holds</td><td>Selected seats are held for 5 minutes; all-or-nothing; one active hold per buyer per event.</td></tr>
+    <tr><td>Booking</td><td>Confirm a hold with demo payment; e-ticket with QR code and PDF; cancellation up to 24 hours before the event.</td></tr>
+    <tr><td>Accounts</td><td>Register, sign in, profile; upcoming, past and cancelled bookings.</td></tr>
+    <tr><td>Notifications</td><td>A confirmation message through SNS after each booking, without ever delaying or failing the booking.</td></tr>
+    <tr><td>Administration</td><td>Create venues (with a visual seat-layout builder) and events (with price-tier rules); manage status and prices; view bookings, refused attempts and notifications.</td></tr>
+    <tr><td>Monitoring</td><td>A cloud monitor page for instances, health, traffic, latency and scaling activity.</td></tr>
+  </tbody>
+</table>
+<h2>2.2 Non-functional</h2>
+<table>
+  <thead><tr><th>Quality</th><th>Target</th></tr></thead>
+  <tbody>
+    <tr><td>Correctness</td><td>Zero double bookings under any concurrency.</td></tr>
+    <tr><td>Scalability</td><td>Throughput grows when servers are added; servers can join or leave without errors.</td></tr>
+    <tr><td>Availability</td><td>Unhealthy servers stop receiving traffic; shutting a server down loses no requests.</td></tr>
+    <tr><td>Security</td><td>Hashed passwords, HttpOnly cookies, CSRF protection, least-privilege cloud roles, no secrets in code.</td></tr>
+    <tr><td>Accessibility</td><td>No serious axe violations; WCAG AA contrast in light and dark themes; full keyboard use.</td></tr>
+    <tr><td>Cost</td><td>Whole project under USD 15 on AWS.</td></tr>
+  </tbody>
+</table>
+
+<h1 style="margin-top:8mm"><span class="num">3</span>Technology stack</h1>
+<table>
+  <thead><tr><th>Layer</th><th>Choice</th><th>Why</th></tr></thead>
+  <tbody>
+    <tr><td>Frontend</td><td>React 19, TypeScript, Vite, Tailwind CSS 4, TanStack Query, Radix UI, Recharts</td><td>Typed components, fast builds, cached and polled server data, accessible primitives.</td></tr>
+    <tr><td>API</td><td>Node.js 24, Express 5, TypeScript, Zod</td><td>Small, stateless HTTP server; one schema validates input and types the frontend.</td></tr>
+    <tr><td>Database</td><td>MySQL 8.4 (RDS)</td><td>Row-level locking, transactions, <code>SKIP LOCKED</code>, managed backups on AWS.</td></tr>
+    <tr><td>Cloud</td><td>CloudFront, S3, ALB, EC2 Auto Scaling, RDS, SNS, CloudWatch, SSM, ECR, IAM</td><td>The standard AWS building blocks for an elastic web tier.</td></tr>
+    <tr><td>Packaging</td><td>Docker (multi-stage, non-root)</td><td>Identical image on every server and on the laptop.</td></tr>
+    <tr><td>Infrastructure</td><td>Terraform 1.17, tflint, checkov</td><td>Whole stack as reviewable code; create and destroy on demand.</td></tr>
+    <tr><td>Testing</td><td>Vitest, Playwright, axe-core, Locust</td><td>Unit, integration, browser, accessibility and load tests.</td></tr>
+    <tr><td>CI/CD</td><td>GitHub Actions with OIDC</td><td>Every push checked; deploys without stored AWS keys.</td></tr>
+  </tbody>
+</table>
+</section>
+
+<section class="chapter">
+<p class="eyebrow">Chapter 4</p>
+<h1><span class="num">4</span>System architecture</h1>
+{{img arch.png | Figure 4.1. AWS deployment architecture. The dashed instance is added by the Auto Scaling Group under load.}}
+<p>A request takes one of two paths through a single CloudFront domain. Website files come from a private S3 bucket.
+Requests under <code>/api/*</code> go to the Application Load Balancer, which forwards each one to a healthy EC2
+instance in the Auto Scaling Group. Every instance runs the same Docker image of the API and connects to the same RDS
+MySQL database in private subnets. CloudWatch metrics drive the scaling policies; SSM holds secrets; SNS delivers
+booking notifications.</p>
+<h2>4.1 Layers inside the API</h2>
+<p>The backend is split by responsibility, and each layer calls only the one below:
+<code>routes → middleware → controllers → services → repositories → MySQL</code>. Routes map URLs, controllers handle
+HTTP details, services hold business rules, and repositories hold all SQL. Background workers (notification outbox,
+expired-hold cleanup) run inside each API process and coordinate through the database.</p>
+<h2>4.2 Local stand-in used for measurement</h2>
+<table>
+  <thead><tr><th>AWS component</th><th>Local equivalent (docker compose)</th></tr></thead>
+  <tbody>
+    <tr><td>CloudFront + S3</td><td>nginx serving the built website</td></tr>
+    <tr><td>Application Load Balancer</td><td>nginx <code>upstream</code>, round robin, passive health checks</td></tr>
+    <tr><td>EC2 instances (t4g.small)</td><td>API containers <code>api-1</code>, <code>api-2</code>, each capped at 1 CPU and 512 MB</td></tr>
+    <tr><td>Auto Scaling Group</td><td>Starting or stopping <code>api-2</code> (manual, recorded with timestamps)</td></tr>
+    <tr><td>RDS MySQL 8.4</td><td>MySQL 8.4 container</td></tr>
+    <tr><td>SNS</td><td>A log-only notifier, clearly labelled as not sending</td></tr>
+  </tbody>
+</table>
+<p>The application code is identical in both environments; only configuration differs.</p>
+</section>
+
+<section class="chapter">
+<p class="eyebrow">Chapter 5</p>
+<h1><span class="num">5</span>Load balancing</h1>
+<p>A load balancer accepts every client request and forwards it to one server in a pool. This lets several servers
+share the work, and lets the pool change size without clients noticing. Three things make it work in this project.</p>
+<h2>5.1 Stateless servers</h2>
+<p>No API server keeps state between requests. The session is a signed JWT in an HttpOnly cookie that any server can
+verify. Holds, bookings, idempotency records, rate-limit counters and the notification queue are all in MySQL. So
+sticky sessions are unnecessary: consecutive requests from one buyer can be, and usually are, served by different
+servers.</p>
+<h2>5.2 Distribution and health checks</h2>
+<div class="grid2">
+<div>
+<h3>Application Load Balancer (AWS)</h3>
+<ul>
+  <li>Default round-robin routing across healthy targets.</li>
+  <li>Health check: <code>GET /api/health/ready</code> every 10 s; 2 failures mark a target unhealthy, 2 successes healthy.</li>
+  <li>Deregistration delay of 30 s lets in-flight requests finish.</li>
+  <li>The ASG uses ELB health, so an unhealthy instance is replaced automatically.</li>
+</ul>
+</div>
+<div>
+<h3>nginx (local measurement)</h3>
+<ul>
+  <li>Round robin across <code>api-1</code> and <code>api-2</code>, with keep-alive connections.</li>
+  <li>Passive health: after 2 failures a server is skipped for 10 s.</li>
+  <li><code>proxy_next_upstream</code> retries a failed connection or a 502/503 on the other server.</li>
+</ul>
+</div>
+</div>
+<h2>5.3 Readiness and graceful shutdown</h2>
+<p>The readiness endpoint pings the database and returns 503 while the server is shutting down. On SIGTERM (sent by the
+ASG during scale-in, or by Docker), the server first fails readiness so the balancer stops sending new work, finishes
+in-flight requests, stops its workers and closes the database pool, then exits.</p>
+<h2>5.4 Making distribution visible</h2>
+<p>Each response carries an <code>X-Backend-Node</code> header with an anonymous label of the server that answered, and
+each server counts its own requests per minute in the <code>node_stats</code> table. The admin cloud monitor and the
+measurements in Chapter 13 use these counts to show how traffic was shared.</p>
+</section>
+
+<section class="chapter">
+<p class="eyebrow">Chapter 6</p>
+<h1><span class="num">6</span>Auto-scaling design</h1>
+<p>The Auto Scaling Group keeps between 1 and 3 <code>t4g.small</code> instances across two Availability Zones. Two
+target-tracking policies run side by side: average CPU at 60%, and requests per target from the load balancer. AWS
+scales out when either policy needs more capacity, and scales in only when both agree, which prevents the policies from
+fighting.</p>
+{{img scaling.png | Figure 6.1. The scaling loop.}}
+<h2>6.1 How a new instance becomes a server</h2>
+<ol class="steps">
+  <li>The launch template starts an Amazon Linux 2023 arm64 instance with IMDSv2 required and an encrypted disk.</li>
+  <li>User data installs Docker, reads the database password and secrets from SSM Parameter Store, and reads the release tag from <code>/houseful/image_tag</code>.</li>
+  <li>It pulls that exact image from ECR and runs it with <code>--restart always</code> and CloudWatch log shipping.</li>
+  <li>The target registers with the load balancer and receives traffic once two health checks pass. A 180-second grace period and warm-up stop new instances from being judged too early.</li>
+</ol>
+<h2>6.2 Scale-in and releases</h2>
+<p>On scale-in the ASG deregisters the instance, the load balancer drains it for 30 s, and SIGTERM triggers the graceful
+shutdown from Section 5.3. Releases use the same machinery: the deploy step writes a new image tag to SSM and starts an
+instance refresh, which replaces instances one at a time while keeping 100% healthy capacity.</p>
+<div class="note"><strong>Status.</strong> This chapter describes the designed and code-validated configuration
+(<code>terraform validate</code>, tflint and 160 checkov checks pass in CI). The scaling behaviour was not observed on AWS;
+Chapter 13 measures the effect of adding a server on the local stand-in.</div>
+</section>
+
+<section class="chapter">
+<p class="eyebrow">Chapter 7</p>
+<h1><span class="num">7</span>Database design</h1>
+<figure class="img"><img src="IMG/er.png" style="max-height:150mm"><figcaption>Figure 7.1. Entity–relationship diagram (main attributes).</figcaption></figure>
+<p>Nineteen tables in third normal form hold the catalogue (venues, sections, seats, events, price tiers), per-event
+inventory (<code>event_seats</code>), transactions (holds, bookings, booking items, idempotency keys), messaging (outbox,
+attempts) and operations (failures, audit log, rate limits, per-server statistics).</p>
+<table>
+  <thead><tr><th>Design choice</th><th>Reason</th></tr></thead>
+  <tbody>
+    <tr><td><code>event_seats</code>: one row per seat per event, with status, hold id, hold expiry and booking id</td><td>The row that is locked during a sale; a CHECK constraint keeps its fields consistent.</td></tr>
+    <tr><td>Money as integer paise</td><td>No floating-point rounding in totals, fees and GST.</td></tr>
+    <tr><td>Times in UTC, <code>DATETIME(6)</code></td><td>One clock for all servers; pages show IST.</td></tr>
+    <tr><td>Unique <code>(event_id, seat_id, active)</code> on booking items, active = 1 or NULL</td><td>The schema itself forbids two live bookings of a seat, while allowing any number of cancelled ones.</td></tr>
+    <tr><td>Indexes per hot query</td><td>Availability <code>(event_id, status, held_until)</code>, listings <code>(status, starts_at)</code>, full-text search, due notifications.</td></tr>
+  </tbody>
+</table>
+<h2>7.1 Connection budget</h2>
+<p>Each instance has a pool of 15 connections; with at most 3 instances that is 45, below the roughly 60 that a
+db.t4g.micro allows, leaving room for migrations and administration. Requests beyond the pool wait in a bounded queue
+of 200; past that the API answers <code>503</code> with <code>Retry-After</code> instead of collapsing.</p>
+</section>
+
+<section class="chapter">
+<p class="eyebrow">Chapter 8</p>
+<h1><span class="num">8</span>Concurrency control</h1>
+<p>This chapter is the core of the project: how a seat is guaranteed to one buyer when many servers act at once. The companion code guide walks through the full source of each mechanism.</p>
+<h2>8.1 Holding seats</h2>
+<p>A hold is one transaction. It locks the requested seat rows with <code>SELECT … FOR UPDATE</code>, <strong>ordered by
+seat id</strong> so that overlapping requests always lock in the same order and cannot deadlock. If any seat is booked, or
+held by someone else with an unexpired hold, the whole transaction rolls back and the buyer receives
+<code>409 SEATS_UNAVAILABLE</code>. Because the lock lives in MySQL, it serialises competing buyers whichever server
+they reached.</p>
+{{code backend/src/repositories/booking-repository.ts :: ^  async lockSeats}}
+<h2>8.2 Expiry by the database clock</h2>
+<p>A hold lasts 5 minutes, computed as <code>NOW(6) + INTERVAL 5 MINUTE</code> inside MySQL. Every query treats a seat with
+<code>held_until &lt;= NOW(6)</code> as free, so a lapsed hold can be taken immediately, server clocks never matter, and the
+periodic clean-up job is an optimisation rather than a requirement.</p>
+{{img lifecycle.png | Figure 8.1. Seat lifecycle.}}
+<h2>8.3 Confirming exactly once</h2>
+<p>Checkout sends an <code>Idempotency-Key</code>. The confirmation transaction inserts the key (unique per user) first,
+then locks the hold, checks ownership and expiry, writes the booking, its items and an outbox row, and stores the
+response under the key. A duplicate request waits on the unique key, then replays the stored response instead of
+booking again. Deadlocks and lock timeouts (MySQL errors 1213 and 1205) are retried up to three times.</p>
+{{img booking-seq.png | Figure 8.2. Hold and confirmation sequence.}}
+<table>
+  <thead><tr><th>Defence</th><th>Prevents</th></tr></thead>
+  <tbody>
+    <tr><td>Ordered row locks</td><td>Two buyers both seeing a seat as free; deadlocks</td></tr>
+    <tr><td>All-or-nothing transaction</td><td>Partial holds of a group</td></tr>
+    <tr><td>Database clock for expiry</td><td>Clock drift; stale holds blocking seats</td></tr>
+    <tr><td>Ownership and seat-count checks</td><td>Confirming another buyer's or a partly reclaimed hold</td></tr>
+    <tr><td>Idempotency key inside the transaction</td><td>Double clicks and retries creating two bookings</td></tr>
+    <tr><td>Unique key on live booking items</td><td>Any future code bug selling a seat twice</td></tr>
+  </tbody>
+</table>
+</section>
+
+<section class="chapter">
+<p class="eyebrow">Chapter 9</p>
+<h1><span class="num">9</span>Notifications and monitoring</h1>
+<h2>9.1 Transactional outbox</h2>
+<p>Calling SNS inside the booking would make bookings depend on SNS. Instead the booking transaction inserts a row into
+<code>notification_outbox</code>; booking and message are committed together or not at all. A worker on every server
+claims due rows with <code>FOR UPDATE SKIP LOCKED</code> and a 60-second lease, publishes them, and retries failures with
+exponential backoff (10, 20, 40, 80 s) up to five attempts. Delivery is at least once, de-duplicated by booking.</p>
+{{img outbox.png | Figure 9.1. Notification workflow.}}
+<h2>9.2 Monitoring</h2>
+<p>Terraform creates a CloudWatch dashboard and alarms (5xx rate, unhealthy hosts, RDS CPU and connections) and a USD 15
+budget alert. The admin <strong>Cloud monitor</strong> page reads Auto Scaling, target health and CloudWatch metrics
+through the API, cached for 30 s, together with each server's own request counts. Minutes that CloudWatch has not yet
+published are drawn as gaps, not zeros. Without AWS, the page states “Local mode” and shows only locally measured data.</p>
+{{img ui-monitor.jpg | Figure 9.2. Cloud monitor in local mode on the Docker stack.}}
+</section>
+
+<section class="chapter">
+<p class="eyebrow">Chapter 10</p>
+<h1><span class="num">10</span>Security</h1>
+<table>
+  <thead><tr><th>Threat</th><th>Control</th></tr></thead>
+  <tbody>
+    <tr><td>Stolen password database</td><td>argon2id hashing; generic errors for unknown emails</td></tr>
+    <tr><td>Session theft by script</td><td>JWT in an HttpOnly, Secure, SameSite=Strict cookie</td></tr>
+    <tr><td>Cross-site request forgery</td><td>Double-submit token (<code>hf_csrf</code> cookie echoed in <code>X-CSRF-Token</code>)</td></tr>
+    <tr><td>Privilege escalation</td><td>Admin role re-read from the database on every admin request</td></tr>
+    <tr><td>Viewing others' data</td><td>Ownership checks; another user's booking returns 404</td></tr>
+    <tr><td>SQL injection</td><td>Parameterised queries only; search input sanitised for full-text syntax</td></tr>
+    <tr><td>Brute force and floods</td><td>Rate limits on login and holds, counted in MySQL so they hold across servers</td></tr>
+    <tr><td>Direct access to servers</td><td>ALB accepts only CloudFront (prefix list + secret header); EC2 accepts only the ALB; RDS only EC2; no SSH</td></tr>
+    <tr><td>Leaked cloud keys</td><td>IAM roles for instances, GitHub OIDC for deploys; secrets in SSM, never in code</td></tr>
+    <tr><td>Vulnerable dependencies</td><td><code>npm audit</code> and Trivy image scans in CI (0 high or critical findings)</td></tr>
+  </tbody>
+</table>
+
+<h1 style="margin-top:6mm"><span class="num">11</span>User interface</h1>
+<p>The interface was treated as a first-class deliverable, with its own design system: warm paper and ink colours, a
+vermilion accent, a ticket-stub motif, three self-hosted typefaces, light and dark themes, and seat states that never
+rely on colour alone.</p>
+{{img ui-home.jpg | Figure 11.1. Home page with featured events, quick filters and flash sales.}}
+</section>
+
+<section class="chapter">
+{{img ui-seats.jpg | Figure 11.2. Stadium seat map with two seats selected and the live price summary.}}
+<div class="grid2">
+{{img ui-discover.jpg | Figure 11.3. Discover: search, filters and sort kept in the URL.}}
+{{img ui-event.jpg | Figure 11.4. Event page with tier availability.}}
+{{img ui-checkout.jpg | Figure 11.5. Checkout with the server-timed hold countdown.}}
+{{img ui-ticket.jpg | Figure 11.6. Confirmed booking and e-ticket.}}
+</div>
+</section>
+
+<section class="chapter">
+<div class="grid2">
+{{img ui-admin.jpg | Figure 11.7. Admin overview.}}
+{{img ui-venue-builder.jpg | Figure 11.8. Venue builder with live seat-map preview.}}
+</div>
+<div class="grid2" style="grid-template-columns:1fr 1fr 1.4fr;align-items:start">
+{{img ui-phone-home.jpg | Figure 11.9. Phone layout.}}
+{{img ui-phone-seats.jpg | Figure 11.10. Seat map on a phone.}}
+{{img ui-dark.jpg | Figure 11.11. Dark theme.}}
+</div>
+<p>Accessibility was tested automatically: axe-core finds no serious or critical violations on any page in either theme;
+a contrast script checks 42 colour pairs against WCAG AA; the seat map is fully usable with arrow keys and announces each
+seat (“Section B, row F, seat 12, Gold, ₹2,500, available”); and no page scrolls sideways at 375, 768 or 1,440 px.</p>
+</section>
+
+<section class="chapter">
+<p class="eyebrow">Chapter 12</p>
+<h1><span class="num">12</span>Testing</h1>
+<table>
+  <thead><tr><th>Suite</th><th class="num">Tests</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr><td>Shared contract, pricing and geometry (Vitest)</td><td class="num">20</td><td>Passed</td></tr>
+    <tr><td>Backend unit</td><td class="num">15</td><td>Passed</td></tr>
+    <tr><td>Backend integration on real MySQL 8.4</td><td class="num">42</td><td>Passed</td></tr>
+    <tr><td>Frontend unit and component</td><td class="num">13</td><td>Passed</td></tr>
+    <tr><td>End-to-end browser tests (Playwright, axe)</td><td class="num">19</td><td>Passed; 57/57 over three repeated runs</td></tr>
+    <tr><td>Colour contrast, both themes</td><td class="num">42 pairs</td><td>Passed</td></tr>
+    <tr><td>Terraform validate, tflint, checkov</td><td class="num">160 checks</td><td>Passed</td></tr>
+    <tr><td>npm audit and Trivy image scan</td><td class="num">—</td><td>0 high or critical</td></tr>
+  </tbody>
+</table>
+<h2>12.1 Concurrency tests (real MySQL, no mocks)</h2>
+<table>
+  <thead><tr><th>Scenario</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr><td>100, 500 and 1,000 users hold the same seat simultaneously</td><td>Exactly 1 hold each time</td></tr>
+    <tr><td>200 buyers race to checkout for one seat</td><td>Exactly 1 booking</td></tr>
+    <tr><td>300 overlapping multi-seat holds in random order</td><td>No seat in two holds, no partial holds, no deadlock failures</td></tr>
+    <tr><td>50 confirmations with the same idempotency key</td><td>1 booking, 49 identical replays, 1 notification</td></tr>
+    <tr><td>Two API processes, 500 buyers split between them</td><td>Exactly 1 hold</td></tr>
+    <tr><td>Expired hold, no clean-up job running</td><td>New buyer succeeds; late confirmation gets 410</td></tr>
+  </tbody>
+</table>
+<h2>12.2 Mutation checks</h2>
+<p>A test proves something only if it fails when the code is broken. Each protection was removed on purpose and the
+suite re-run: removing <code>FOR UPDATE</code> failed 4 concurrency tests; removing lapsed-hold reclaim, the expiry checks,
+the ownership check or the idempotency record each failed its test; lightening a text colour failed the contrast check.
+One mutation survived: <code>INSERT IGNORE</code> on the outbox was found to be redundant and removed.</p>
+<h2>12.3 Continuous integration</h2>
+<p>Every push runs five GitHub Actions jobs: quality (format, lint, types, unit tests, build, contrast, unused-code
+scan), integration tests against a MySQL service, Terraform checks, security scans, and the end-to-end suite against the
+full Docker stack. All five pass on the final commit.</p>
+</section>
+
+<section class="chapter">
+<p class="eyebrow">Chapter 13</p>
+<h1><span class="num">13</span>Load testing and results</h1>
+<p>All numbers in this chapter were measured on 1–2 December 2026 and can be reproduced with
+<code>load-tests/run-local-benchmark.sh</code>; the raw Locust CSVs, CPU samples and per-server counts are committed in
+<code>load-tests/results/local/</code>.</p>
+<h2>13.1 Test setup</h2>
+<table>
+  <thead><tr><th>Item</th><th>Configuration</th></tr></thead>
+  <tbody>
+    <tr><td>Machine</td><td>Apple M2 laptop, 8 GB RAM, on mains power and kept awake; Docker in a 4-CPU, 2 GB Colima VM</td></tr>
+    <tr><td>Load balancer</td><td>nginx, round robin over the running API containers</td></tr>
+    <tr><td>API servers</td><td>1 or 2 identical containers, <strong>each capped at 1 CPU and 512 MB</strong> (one vCPU, like a t4g.small's share)</td></tr>
+    <tr><td>Database</td><td>MySQL 8.4.13 container, reseeded before every run</td></tr>
+    <tr><td>Load generator</td><td>Locust 2.45 on the same laptop</td></tr>
+    <tr><td>Virtual buyer</td><td>On start: loads filters, <strong>registers an account</strong> (argon2id hashing), searches, lists events and loads the flash-sale seat map. Then repeats, with 1–4 s of thinking between actions: browse (weight 5), view an event (3), poll availability (4), hold 1–2 seats (2); half of successful holds go on to book.</td></tr>
+  </tbody>
+</table>
+<p>A <code>409</code> for a seat someone else holds is the correct answer in a sale, so Locust counts it separately as
+<em>“expected 409”</em>, not as a failure. A failure is any other error or a timeout (15 s).</p>
+
+<h2>13.2 Experiment 1: steady flash sale, 1 server vs 2 servers</h2>
+<p>300 buyers join at 30 per second and shop for 3 minutes. The pair was run three times, alternating.</p>
+<table>
+  <thead><tr><th>Run</th><th class="num">Requests</th><th class="num">Failures</th><th class="num">Req/s</th><th class="num">p95 ms</th><th class="num">p99 ms</th><th class="num">Avg ms</th><th class="num">Sign-up p50 ms</th><th class="num">Sign-up p95 ms</th></tr></thead>
+  <tbody>
+    <tr><td>1 server, a</td><td class="num">22,692</td><td class="num">0</td><td class="num">126.3</td><td class="num">78</td><td class="num">1,200</td><td class="num">32.7</td><td class="num">1,300</td><td class="num">2,200</td></tr>
+    <tr><td>1 server, b</td><td class="num">22,650</td><td class="num">0</td><td class="num">126.0</td><td class="num">75</td><td class="num">1,300</td><td class="num">35.4</td><td class="num">1,700</td><td class="num">2,700</td></tr>
+    <tr><td>1 server, c</td><td class="num">22,251</td><td class="num">0</td><td class="num">124.1</td><td class="num">320</td><td class="num">1,800</td><td class="num">75.3</td><td class="num">1,700</td><td class="num">3,400</td></tr>
+    <tr><td>2 servers, a</td><td class="num">22,952</td><td class="num">0</td><td class="num">127.9</td><td class="num">13</td><td class="num">160</td><td class="num">8.1</td><td class="num">280</td><td class="num">470</td></tr>
+    <tr><td>2 servers, b*</td><td class="num">21,824</td><td class="num">0</td><td class="num">121.4</td><td class="num">870</td><td class="num">2,400</td><td class="num">129.2</td><td class="num">350</td><td class="num">2,200</td></tr>
+    <tr><td>2 servers, c</td><td class="num">22,709</td><td class="num">0</td><td class="num">126.7</td><td class="num">76</td><td class="num">410</td><td class="num">21.0</td><td class="num">280</td><td class="num">510</td></tr>
+    <tr><td><strong>Median, 1 server</strong></td><td class="num"></td><td class="num">0</td><td class="num">126.0</td><td class="num">78</td><td class="num">1,300</td><td class="num">35.4</td><td class="num">1,700</td><td class="num">2,700</td></tr>
+    <tr><td><strong>Median, 2 servers</strong></td><td class="num"></td><td class="num">0</td><td class="num">126.7</td><td class="num">76</td><td class="num">410</td><td class="num">21.0</td><td class="num">280</td><td class="num">510</td></tr>
+  </tbody>
+</table>
+{{img chart-steady-latency.png | Figure 13.1. p95 response time over time (runs a). The spike is the first 20 s, when 300 buyers register at once.}}
+{{img chart-steady-cpu.png | Figure 13.2. API CPU (runs a). One server is pinned at its 1-CPU cap while everyone signs up; with two, each stays below it.}}
+<p><strong>What this shows.</strong> Throughput is the same (about 126 requests/s) because the buyers' think time fixes how
+much they ask for; neither setup ran out of capacity for steady browsing. The difference is in the <em>surge</em>: password
+hashing at sign-up is CPU-heavy, a single server hits 100% CPU and requests queue behind it. With the load balancer spreading
+that work over two servers, the median sign-up became about <strong>6× faster</strong> (1,700 → 280 ms), sign-up p95 fell
+from 2.7 s to 0.5 s, and overall p99 fell from 1.3 s to 0.41 s.</p>
+<p><strong>The outlier (*).</strong> Run 2b was slower than any single-server run. Its API servers averaged only 31% CPU,
+but MySQL repeatedly spiked to 100–150% of a core (Figure 13.3) where the identical run 2a stayed under 20%. The bottleneck
+was the shared database inside the shared Docker VM, which a second API server cannot help. This is why the median of three
+runs is reported, and it previews the main limitation of horizontal scaling: every server shares one database.</p>
+{{img chart-outlier.png | Figure 13.3. MySQL CPU in the two identical two-server runs a and b.}}
+</section>
+
+<section class="chapter">
+<h2>13.3 Experiment 2: sign-up burst</h2>
+<p>600 buyers join at 20 per second, so 30 seconds of continuous registrations, then shop until 2 minutes.</p>
+<table>
+  <thead><tr><th>Run</th><th class="num">Requests</th><th class="num">Failures</th><th class="num">Req/s</th><th class="num">p95 ms</th><th class="num">p99 ms</th><th class="num">Avg ms</th><th class="num">Sign-up p50 ms</th><th class="num">Sign-up p95 ms</th></tr></thead>
+  <tbody>
+    <tr><td>1 server</td><td class="num">26,576</td><td class="num">0</td><td class="num">223.4</td><td class="num">610</td><td class="num">6,800</td><td class="num">198.9</td><td class="num">1,800</td><td class="num">4,200</td></tr>
+    <tr><td>2 servers</td><td class="num">27,777</td><td class="num">0</td><td class="num">233.6</td><td class="num">480</td><td class="num">1,100</td><td class="num">74.0</td><td class="num">410</td><td class="num">1,500</td></tr>
+  </tbody>
+</table>
+{{img chart-burst-latency.png | Figure 13.4. p95 response time during the sign-up burst. With one server, p95 reaches about 9 s.}}
+{{img chart-burst-cpu.png | Figure 13.5. API CPU during the burst. One server is above its cap for about 30 s; two servers share the work.}}
+<p>Under the heavier burst the effect is larger: p99 fell from 6.8 s to 1.1 s, the average from 199 ms to 74 ms, and
+throughput rose by 4.6% because fewer buyers were stuck waiting. No request failed in either run.</p>
+
+<h2>13.4 Load distribution</h2>
+{{img chart-split.png | Figure 13.6. Share of API requests handled by each server, from each server's own counters.}}
+<p>Round robin split traffic almost exactly in half in every two-server run (49.9–50.1%). In the failover run the share is
+62.6% / 37.4% because api-2 was switched off for 40 s of the 3 minutes.</p>
+</section>
+
+<section class="chapter">
+<h2>13.5 Experiment 3: a server fails during the sale</h2>
+<p>200 buyers shop for 3 minutes on two servers. At 70 s api-2 is stopped; at 110 s it is started again.</p>
+{{img chart-failover.png | Figure 13.7. Throughput and failures when a server stops, before and after the nginx fix.}}
+<table>
+  <thead><tr><th>Run</th><th class="num">Requests</th><th class="num">Failures</th><th class="num">p99 ms</th><th class="num">Avg ms</th></tr></thead>
+  <tbody>
+    <tr><td>Before the fix</td><td class="num">13,363</td><td class="num">287 (2.1%)</td><td class="num">15,000</td><td class="num">381.6</td></tr>
+    <tr><td>After the fix</td><td class="num">15,283</td><td class="num">0</td><td class="num">980</td><td class="num">33.7</td></tr>
+  </tbody>
+</table>
+<p><strong>A defect found by measurement.</strong> In the first run, throughput collapsed when api-2 stopped and 287 requests
+timed out. The server itself shut down cleanly; the problem was the load balancer. nginx kept routing some requests to the
+stopped container's address, which no longer answered, and waited up to its default 60 s connect timeout, longer than the
+buyers' 15 s patience. The fix was two lines in <code>frontend/nginx.conf</code>: <code>proxy_connect_timeout 1s</code> and
+<code>proxy_next_upstream_tries 2</code>, so a dead server is abandoned within a second and the request is retried on the
+other. After the fix, losing a server and adding it back caused <strong>no failed requests</strong>. (The first run was made
+earlier the same night on battery power; all other runs were on mains power.)</p>
+<p>On AWS the Application Load Balancer handles this through its health checks and deregistration (Chapter 5), so this exact
+defect would not occur, but the experiment demonstrates why those settings matter.</p>
+
+<h2>13.6 Experiment 4: seat contention</h2>
+<p>200 buyers on two servers, all trying to hold the <strong>same 4 seats</strong> for 2 minutes.</p>
+<table>
+  <thead><tr><th>Measure</th><th class="num">Result</th></tr></thead>
+  <tbody>
+    <tr><td>Hold attempts refused with 409 (seat taken)</td><td class="num">1,329</td></tr>
+    <tr><td>Holds granted</td><td class="num">3</td></tr>
+    <tr><td>Bookings / seats sold</td><td class="num">3 / 4</td></tr>
+    <tr><td>Seats sold twice</td><td class="num">0</td></tr>
+    <tr><td>Server errors (5xx) or failed requests</td><td class="num">0</td></tr>
+  </tbody>
+</table>
+<p>Every hold attempt was decided by the row locks in MySQL, whichever server received it: 3 holds and 4 seats sold (one
+booking was for two seats), and every other attempt was correctly refused.</p>
+
+<h2>13.7 Correctness across all runs</h2>
+<div class="key">Across the 10 final runs: <strong>214,870 requests, 3,332 bookings, 3,911 seats sold, 21,297 refused seat
+attempts, 0 seats sold twice, 0 server errors, 0 failed requests.</strong> The duplicate check is a SQL query on
+<code>booking_items</code> after each run.</div>
+<h2>13.8 Summary</h2>
+<ul>
+  <li>The load balancer spread requests evenly (50/50) across stateless servers with no session stickiness.</li>
+  <li>Adding a server removed the CPU bottleneck during sign-up surges: median p99 fell 3× in steady sales and 6× in a burst.</li>
+  <li>With correct timeouts, a server can leave and rejoin mid-sale with zero failed requests.</li>
+  <li>The shared database is the limit of horizontal scaling and the most likely next bottleneck (13.2, Figure 13.3).</li>
+  <li>No configuration, load or failure produced a double booking.</li>
+</ul>
+</section>
+
+
+<section class="chapter">
+<p class="eyebrow">Chapter 14</p>
+<h1><span class="num">14</span>Cost analysis</h1>
+<p>Mumbai (ap-south-1) on-demand prices, from the AWS pricing pages:</p>
+<table>
+  <thead><tr><th>Resource</th><th>Price</th></tr></thead>
+  <tbody>
+    <tr><td>Application Load Balancer</td><td>USD 0.0239 per hour + 0.008 per LCU-hour</td></tr>
+    <tr><td>EC2 t4g.small</td><td>USD 0.0112 per hour</td></tr>
+    <tr><td>RDS MySQL db.t4g.micro, Single-AZ</td><td>USD 0.021 per hour</td></tr>
+    <tr><td>Public IPv4 address</td><td>USD 0.005 per hour each</td></tr>
+    <tr><td>CloudFront, SSM standard parameters, first 1,000 SNS emails, 2 budgets</td><td>Free tier</td></tr>
+  </tbody>
+</table>
+<table>
+  <thead><tr><th>Scenario</th><th>Estimate</th></tr></thead>
+  <tbody>
+    <tr><td>Stack idle, 1 instance</td><td>about USD 0.084 per hour</td></tr>
+    <tr><td>Peak, 3 instances</td><td>about USD 0.14 per hour</td></tr>
+    <tr><td>One-hour live demo with a short scale-out</td><td>about USD 0.15</td></tr>
+    <tr><td>Whole project, destroyed between sessions</td><td>about USD 6–9</td></tr>
+    <tr><td>Left running for a month</td><td>about USD 61 (over budget)</td></tr>
+  </tbody>
+</table>
+<p>Choices that kept the cost down: no NAT gateway (about USD 33 a month), instances in public subnets reachable only from
+the load balancer; Graviton (arm64) instances; Single-AZ RDS; SSM Parameter Store instead of Secrets Manager; CloudFront's
+default certificate instead of a domain; and a destroy script followed by a sweep that lists anything still billable.
+Budgets only send alerts; they do not stop spending.</p>
+
+<h1 style="margin-top:6mm"><span class="num">15</span>Infrastructure as code and CI/CD</h1>
+<p>Thirteen Terraform files and a boot-script template describe the network, load balancer, compute, database, CDN, IAM, secrets, notifications and
+monitoring. <code>deploy.sh</code> builds and pushes the arm64 image tagged with the git commit, applies Terraform, writes the
+tag to SSM, starts an instance refresh, and uploads the website with correct cache headers. <code>destroy.sh</code> removes
+everything and runs the sweep. The CI pipeline has a manual deploy job that authenticates with GitHub OIDC and runs
+only after every check has passed.</p>
+</section>
+
+<section class="chapter">
+<p class="eyebrow">Chapter 16</p>
+<h1><span class="num">16</span>Limitations and future work</h1>
+<ul>
+  <li><strong>No live AWS run.</strong> Auto-scaling, CloudWatch data and SNS delivery are designed and validated as code but not observed. The deployment guide lists the exact verification steps.</li>
+  <li><strong>Local measurements share one machine.</strong> The load generator, nginx, both API containers and MySQL ran on one 8 GB laptop, so absolute numbers are lower than on separate cloud machines; the comparison between one and two servers is the meaningful result.</li>
+  <li><strong>The database is the shared bottleneck.</strong> Adding API servers does not add database capacity. Read replicas for browsing, or a cache such as ElastiCache, would be the next step.</li>
+  <li><strong>Single-AZ database.</strong> Multi-AZ RDS would survive a zone failure but doubles the database cost.</li>
+  <li><strong>CloudFront to ALB is HTTP.</strong> Protected by the secret header and prefix list; HTTPS would need a domain and certificate.</li>
+  <li><strong>Demo payment.</strong> A real gateway (e.g. Razorpay) would add webhooks, which the outbox design already suits.</li>
+  <li><strong>Polling, not push.</strong> Seat availability is polled every 5 s with ETags; WebSockets would reduce the delay.</li>
+</ul>
+
+<h1 style="margin-top:6mm"><span class="num">17</span>Conclusion</h1>
+<p>The project delivers a complete ticket booking system whose API tier is stateless and can therefore be load balanced
+and scaled horizontally, and whose correctness rests on database transactions rather than on any single server. The
+concurrency tests show exactly one winner among 1,000 simultaneous buyers, and deliberate breakage confirms that the tests
+would catch a regression. The load experiments show an even 50/50 split, a 3–6× lower 99th-percentile response time with a second server, zero failed
+requests when a server fails (after fixing the timeout defect the tests exposed), and where the shared database limits
+scaling. The AWS architecture is fully specified as validated Terraform code,
+with a cost of about USD 0.08 per hour, so it can be deployed and measured on AWS with one command when budget allows.</p>
+
+<h2>References</h2>
+<ol style="font-size:9pt">
+  <li>Amazon Web Services. <em>Elastic Load Balancing: target groups and health checks for Application Load Balancers.</em> docs.aws.amazon.com/elasticloadbalancing</li>
+  <li>Amazon Web Services. <em>Target tracking scaling policies for Amazon EC2 Auto Scaling.</em> docs.aws.amazon.com/autoscaling</li>
+  <li>Amazon Web Services. <em>Amazon RDS for MySQL; Amazon CloudFront origin access control; Amazon SNS.</em> docs.aws.amazon.com</li>
+  <li>Oracle. <em>MySQL 8.4 Reference Manual: InnoDB locking reads (SELECT … FOR UPDATE, SKIP LOCKED) and deadlocks.</em> dev.mysql.com/doc</li>
+  <li>HashiCorp. <em>Terraform AWS provider documentation.</em> registry.terraform.io</li>
+  <li>OWASP. <em>Cross-Site Request Forgery Prevention Cheat Sheet; Password Storage Cheat Sheet.</em> cheatsheetseries.owasp.org</li>
+  <li>W3C. <em>Web Content Accessibility Guidelines (WCAG) 2.2.</em> w3.org/TR/WCAG22</li>
+  <li>Locust. <em>Locust documentation.</em> docs.locust.io</li>
+  <li>C. Richardson. <em>Pattern: Transactional outbox.</em> microservices.io</li>
+</ol>
+</section>

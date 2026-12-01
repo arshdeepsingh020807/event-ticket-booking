@@ -140,18 +140,21 @@ The cost estimate from AWS's published prices for Mumbai is in
 
 ## Documentation
 
-| Document                                    | Contents                                                                    |
-| ------------------------------------------- | --------------------------------------------------------------------------- |
-| [Architecture](docs/architecture/README.md) | Diagrams, cloud concepts, design decisions, limitations                     |
-| [Database](docs/database/README.md)         | ER diagram, concurrency design, indexes, connection budget                  |
-| [API](docs/api/README.md)                   | Conventions, endpoints, error codes ([OpenAPI JSON](docs/api/openapi.json)) |
-| [Testing](docs/testing/README.md)           | Strategy, commands, results, mutation checks                                |
-| [Deployment](docs/deployment/README.md)     | AWS setup, release, demo preparation, cleanup                               |
-| [Load tests](load-tests/README.md)          | Locust scenarios and how outcomes are counted                               |
+| Document                                                        | Contents                                                                       |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| [Project report (PDF)](docs/report/Houseful-Project-Report.pdf) | The full report: design, load balancing, scaling, testing and measured results |
+| [Code guide (PDF)](docs/report/Houseful-Code-Guide.pdf)         | Every concept and file explained, with one request followed through the code   |
+| [Architecture](docs/architecture/README.md)                     | Diagrams, cloud concepts, design decisions, limitations                        |
+| [Database](docs/database/README.md)                             | ER diagram, concurrency design, indexes, connection budget                     |
+| [API](docs/api/README.md)                                       | Conventions, endpoints, error codes ([OpenAPI JSON](docs/api/openapi.json))    |
+| [Testing](docs/testing/README.md)                               | Strategy, commands, results, mutation checks                                   |
+| [Deployment](docs/deployment/README.md)                         | AWS setup, release, demo preparation, cleanup                                  |
+| [Load tests](load-tests/README.md)                              | Locust scenarios, the local benchmark, how outcomes are counted                |
 
 ## Status
 
-| Part                                                    | Status                                                                                        |
-| ------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Application, tests, Docker stack, Terraform, CI         | Complete and verified locally and in GitHub Actions                                           |
-| AWS deployment, live scaling and load-test measurements | Pending: needs AWS credentials. Results will be added to `load-tests/results` and the report. |
+| Part                                            | Status                                                                                      |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Application, tests, Docker stack, Terraform, CI | Complete and verified locally and in GitHub Actions                                         |
+| Load balancing and scaling measurements         | Measured on the local Docker stack (report, chapter 13; data in `load-tests/results/local`) |
+| AWS deployment and live auto-scaling            | Designed and validated as Terraform code; not deployed                                      |

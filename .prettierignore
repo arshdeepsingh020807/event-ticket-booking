@@ -3,3 +3,4 @@ coverage
 package-lock.json
 load-tests/results
 docs/reports/*.html
+docs/report/source

@@ -1,0 +1,438 @@
+<div class="cover">
+  <div>
+    <div class="band"></div>
+    <p class="brand" style="margin-top:8mm">houseful</p>
+  </div>
+  <div>
+    <p class="eyebrow">Companion guide</p>
+    <h1>How the code works:<br>a guided tour of every file and concept</h1>
+    <p class="sub">Read this next to the project report. It explains, in plain language, what each part of the system does,
+    why it is built that way, and how one click in the browser travels through the code, the load balancer and the
+    database. Every code sample is copied automatically from the real repository.</p>
+  </div>
+  <div class="meta">
+    Auto-Scaling Event Ticket Booking System with Load Balancing on AWS<br>
+    Repository: github.com/arshdeepsingh020807/event-ticket-booking · December 2026
+  </div>
+</div>
+
+<h1 style="font-size:16pt">Contents</h1>
+<div class="toc">
+  <div><span>A</span>The big picture</div>
+  <div><span>A1</span>How to read this guide</div>
+  <div><span>A2</span>The system on one page</div>
+  <div><span>A3</span>The repository map</div>
+  <div><span>B</span>Concepts, explained simply</div>
+  <div><span>B1</span>Client, server and REST</div>
+  <div><span>B2</span>Stateless servers</div>
+  <div><span>B3</span>Load balancing</div>
+  <div><span>B4</span>Horizontal scaling and auto-scaling</div>
+  <div><span>B5</span>Transactions and row locks</div>
+  <div><span>B6</span>The seat hold lifecycle</div>
+  <div><span>B7</span>Idempotency</div>
+  <div><span>B8</span>The transactional outbox</div>
+  <div><span>B9</span>Sign-in, cookies and CSRF</div>
+  <div><span>B10</span>Caching and polling</div>
+  <div><span>B11</span>Containers, IaC and CI/CD</div>
+  <div><span>B12</span>Monitoring</div>
+  <div><span>C</span>One click, followed through the code</div>
+  <div><span>D</span>File-by-file reference</div>
+  <div><span>D1</span>shared/</div>
+  <div><span>D2</span>backend/</div>
+  <div><span>D3</span>frontend/</div>
+  <div><span>D4</span>infrastructure/</div>
+  <div><span>D5</span>tests, load tests and CI</div>
+  <div><span>E</span>Running everything</div>
+  <div><span>E1</span>Commands</div>
+  <div><span>E2</span>Glossary</div>
+</div>
+
+<section class="chapter">
+<p class="eyebrow">Part A</p>
+<h1><span class="num">A</span>The big picture</h1>
+
+<h2>A1. How to read this guide</h2>
+<p>You do not need to read the code line by line to understand the project. Read in this order:</p>
+<ol class="steps">
+  <li><strong>A2 and A3</strong> give you the whole system in two pages.</li>
+  <li><strong>Part B</strong> explains each idea (load balancing, locks, idempotency…) before you meet it in code.</li>
+  <li><strong>Part C</strong> follows one real action, “hold seats and book”, file by file. This is the best preparation for the viva.</li>
+  <li><strong>Part D</strong> is a reference: look up any file to see what it does and who uses it.</li>
+</ol>
+<div class="note"><strong>Tip.</strong> Every grey code box shows the file path at the top. Open the same file in VS Code
+while you read, so you can see the surrounding code.</div>
+
+<h2>A2. The system on one page</h2>
+<p>Houseful is a ticket booking website built to survive a flash sale. It has three layers:</p>
+<table>
+  <thead><tr><th>Layer</th><th>What it is</th><th>Where it runs</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Frontend</strong></td><td>A React single-page app: the pages, the seat map and the admin screens.</td><td>Static files in S3, delivered by CloudFront (locally: nginx)</td></tr>
+    <tr><td><strong>Backend API</strong></td><td>A Node.js + Express server that answers <code>/api/…</code> requests and contains all business rules.</td><td>Docker containers on several EC2 instances behind a load balancer (locally: two containers behind nginx)</td></tr>
+    <tr><td><strong>Database</strong></td><td>MySQL. Holds users, events, seats, holds and bookings, and decides who wins a seat.</td><td>Amazon RDS (locally: a MySQL container)</td></tr>
+  </tbody>
+</table>
+{{img arch.png | Figure A1. The AWS deployment. Users reach CloudFront over HTTPS; CloudFront serves the website from S3 and forwards /api requests to the load balancer, which spreads them over the EC2 instances. All instances share one database.}}
+<p>The most important design rule: <strong>no API server remembers anything between requests</strong>. Every fact that
+matters (who is signed in, which seats are held, which bookings exist) is in the database or in a signed cookie. That is
+what allows the load balancer to send any request to any server, and allows servers to be added or removed at any time.</p>
+
+<h2>A3. The repository map</h2>
+<table>
+  <thead><tr><th>Folder</th><th>Purpose</th></tr></thead>
+  <tbody>
+    <tr><td><code>shared/</code></td><td>Code used by both backend and frontend: request/response schemas (the “contract”), price calculation, seat-map geometry, venue templates.</td></tr>
+    <tr><td><code>backend/src/routes</code></td><td>Which URL goes to which handler (one file per area).</td></tr>
+    <tr><td><code>backend/src/controllers</code></td><td>Read the request, call a service, send the response.</td></tr>
+    <tr><td><code>backend/src/services</code></td><td>Business rules: holding seats, confirming bookings, signing in, admin actions.</td></tr>
+    <tr><td><code>backend/src/repositories</code></td><td>All SQL. Services never write SQL themselves.</td></tr>
+    <tr><td><code>backend/src/middleware</code></td><td>Code that runs on every request: request ids, sign-in, CSRF, rate limits, errors.</td></tr>
+    <tr><td><code>backend/src/workers</code></td><td>Background loops: sending notifications, tidying expired holds.</td></tr>
+    <tr><td><code>backend/src/monitoring</code></td><td>Instance identity, per-server traffic counters, reading CloudWatch and Auto Scaling.</td></tr>
+    <tr><td><code>backend/migrations</code></td><td>The database schema in SQL.</td></tr>
+    <tr><td><code>frontend/src/pages</code></td><td>One file per screen.</td></tr>
+    <tr><td><code>frontend/src/components</code></td><td>Reusable pieces: buttons, the seat map, event cards, admin tables, monitor charts.</td></tr>
+    <tr><td><code>frontend/src/hooks</code></td><td>Functions that fetch data from the API and keep it fresh.</td></tr>
+    <tr><td><code>infrastructure/terraform</code></td><td>The whole AWS setup as code.</td></tr>
+    <tr><td><code>e2e/</code>, <code>load-tests/</code></td><td>Browser tests and the flash-sale load generator.</td></tr>
+  </tbody>
+</table>
+<p>The backend follows a strict one-way chain. Each layer only talks to the layer below it:</p>
+<p style="text-align:center;font-family:Mono,monospace;font-size:9pt;background:#f2ede4;padding:3mm;border-radius:2mm">
+route → middleware → controller → service → repository → MySQL</p>
+<p>This keeps each file small and testable, and is the first thing to explain if an examiner asks “how is the code structured?”.</p>
+</section>
+
+<section class="chapter">
+<p class="eyebrow">Part B</p>
+<h1><span class="num">B</span>Concepts, explained simply</h1>
+
+<h2>B1. Client, server and REST</h2>
+<p>The browser (client) asks the API (server) for things using HTTP. Each URL names a <em>resource</em> and the HTTP method
+says what to do with it: <code>GET /api/events</code> lists events, <code>POST /api/holds</code> creates a hold,
+<code>DELETE /api/holds/:id</code> releases it. Answers are JSON in one consistent shape:
+<code>{"data": …}</code> on success, <code>{"error": {"code", "message", "requestId"}}</code> on failure, with a matching
+status code (201 created, 404 not found, 409 conflict, 410 gone, 429 too many requests, 503 busy).</p>
+<p>The shapes are defined once, in <code>shared/src/contract.ts</code>, with the Zod library. The backend uses them to
+validate input; the frontend uses the same types, so the two can never disagree.</p>
+{{code shared/src/contract.ts :: ^export const holdBody = }}
+
+<h2>B2. Stateless servers</h2>
+<p>A server is <em>stateless</em> when it keeps nothing in memory that another request needs later. Houseful's API stores
+sessions in a signed cookie and everything else in MySQL. So if request 1 goes to server A and request 2 to server B,
+server B still has everything it needs. This is the precondition for load balancing and auto-scaling.</p>
+<div class="key"><strong>Viva line:</strong> “Our API servers are stateless: sessions are signed JWT cookies, and holds,
+bookings, rate-limit counters and the notification queue are all in MySQL. Any healthy server can handle any request.”</div>
+
+<h2>B3. Load balancing</h2>
+<p>A <strong>load balancer</strong> sits in front of several identical servers and passes each request to one of them.
+It also runs <strong>health checks</strong>: every few seconds it calls a URL on each server, and stops sending traffic to
+any server that fails. Houseful uses two load balancers in two environments:</p>
+<div class="grid2">
+<div><h3>On AWS: Application Load Balancer</h3>
+<p>Defined in <code>infrastructure/terraform/alb.tf</code>. It checks <code>/api/health/ready</code> every 10 s; two failures
+mark a server unhealthy, two successes healthy again. When a server is being removed, it waits 30 s for in-flight
+requests (“connection draining”).</p></div>
+<div><h3>Locally: nginx</h3>
+<p>Defined in <code>frontend/nginx.conf</code>. It plays the same role for the Docker stack: round robin over
+<code>api-1</code> and <code>api-2</code>, and if one fails it retries the request on the other and avoids the failed one for 10 s.</p></div>
+</div>
+{{code frontend/nginx.conf :: ^upstream api}}
+{{code infrastructure/terraform/alb.tf :: ^resource "aws_lb_target_group" "api"}}
+<p>The readiness endpoint is the server's side of the health check. It returns 503 if the database is unreachable, or
+while the server is shutting down, so the balancer stops sending it work before it exits:</p>
+{{code backend/src/routes/health.routes.ts :: ^export function healthRoutes}}
+<p>Every response carries an <code>X-Backend-Node</code> header with an anonymous label for the server that answered.
+That is how you can <em>see</em> load balancing: call the same URL ten times and the label changes.</p>
+</section>
+
+<section class="chapter">
+<h2>B4. Horizontal scaling and auto-scaling</h2>
+<p><strong>Vertical scaling</strong> means a bigger machine. <strong>Horizontal scaling</strong> means more machines of the
+same size. Horizontal is what the cloud is good at, but only for stateless servers (B2).</p>
+<p><strong>Auto-scaling</strong> means the number of machines changes by itself. On AWS this is an <em>Auto Scaling
+Group</em> (ASG): it keeps between a minimum and maximum number of EC2 instances (1 and 3 here) and follows
+<em>target-tracking policies</em>. You give a target (average CPU 60%) and AWS adds instances when the metric is above it and
+removes them when it is well below.</p>
+{{code infrastructure/terraform/compute.tf :: ^resource "aws_autoscaling_policy" "cpu"}}
+{{code infrastructure/terraform/compute.tf :: ^resource "aws_autoscaling_policy" "requests"}}
+<p>Two policies run together: CPU, and requests per instance from the load balancer. AWS scales <em>out</em> if either
+asks for more, and <em>in</em> only when both agree, so they cannot fight. New instances must become real servers with no
+human involved; the <strong>launch template</strong> gives each one a boot script (“user data”) that installs Docker,
+reads secrets, pulls the API image and starts it:</p>
+{{code infrastructure/terraform/user-data.sh.tftpl :: ^dnf install :: 18}}
+{{img scaling.png | Figure B1. The auto-scaling loop: metrics → policy → new instance → health check → traffic, and the reverse on scale-in.}}
+<div class="note"><strong>What was measured in this project.</strong> AWS was not deployed (to stay within budget), so
+auto-scaling itself was not observed. The same <em>effect</em> was measured locally by running the identical load against
+one server and then two servers behind nginx (report, chapter 13). The Terraform above is validated by
+<code>terraform validate</code>, tflint and checkov in CI.</div>
+</section>
+
+<section class="chapter">
+<h2>B5. Transactions and row locks</h2>
+<p>The hardest problem in ticketing: 1,000 people click the same seat at the same moment, perhaps on different servers.
+Exactly one may get it. A program that “checks the seat is free, then marks it taken” is wrong, because two
+requests can both check before either marks.</p>
+<p>The fix is a <strong>database transaction</strong> with a <strong>row lock</strong>. <code>SELECT … FOR UPDATE</code> locks
+the seat rows; any other transaction that wants the same rows waits until the first finishes. When the second one finally
+reads them, it sees the seat is now HELD and refuses. Because the lock lives in MySQL, it works no matter which server each
+request reached.</p>
+{{code backend/src/repositories/booking-repository.ts :: ^  async lockSeats}}
+<p>Two details matter. The seats are locked <strong>ordered by id</strong>, so two buyers wanting overlapping seats always lock
+in the same order and cannot deadlock each other. And all transactions go through one helper that retries automatically on
+the rare deadlock or lock timeout:</p>
+{{code backend/src/db/pool.ts :: ^export async function withTransaction}}
+<p>As a final safety net, the schema itself forbids two live bookings of one seat: <code>booking_items</code> has a unique key
+on <code>(event_id, seat_id, active)</code>, where <code>active</code> is 1 for a live booking and NULL once cancelled.</p>
+
+<h2>B6. The seat hold lifecycle</h2>
+<p>A seat is AVAILABLE, HELD (by one buyer for 5 minutes) or BOOKED.</p>
+{{img lifecycle.png | Figure B2. Seat states. A lapsed hold counts as free immediately; no timer has to run.}}
+<p>The key idea is that <strong>expiry is decided by the database clock</strong>. A held seat with
+<code>held_until &lt;= NOW(6)</code> is simply treated as free by every query. No server needs a timer, and server clocks
+can disagree without harm. A background job tidies up old holds, but correctness never depends on it.</p>
+{{code backend/src/repositories/booking-repository.ts :: ^  async createHold}}
+</section>
+
+<section class="chapter">
+<h2>B7. Idempotency</h2>
+<p>An action is <em>idempotent</em> if doing it twice has the same effect as doing it once. Paying is not naturally
+idempotent: a double click or a retry after a network error could book twice. The checkout page creates one random
+<strong>Idempotency-Key</strong> and sends it with every attempt. The server stores the key, inside the same transaction as
+the booking, with a unique index. A second request with the same key waits for the first to commit, then receives the same
+stored answer instead of booking again.</p>
+{{code backend/src/services/booking-service.ts :: ^  async confirm :: 46}}
+
+<h2>B8. The transactional outbox</h2>
+<p>After a booking we send an email through Amazon SNS. If we called SNS inside the booking code, an SNS outage would either
+fail bookings or lose emails. Instead, the booking transaction also inserts a row into <code>notification_outbox</code>.
+Booking and “please notify” are saved together or not at all. A worker on every server then claims rows and publishes
+them:</p>
+{{code backend/src/workers/outbox-worker.ts :: ^  async claim}}
+<p><code>FOR UPDATE SKIP LOCKED</code> lets several servers poll the same table without picking the same row. A 60-second
+lease means that if a server dies mid-send, another retries. Failed sends back off (10, 20, 40, 80 s) and after five
+attempts are marked FAILED for an admin to retry. The booking is never affected.</p>
+{{img outbox.png | Figure B3. Notification flow.}}
+</section>
+
+<section class="chapter">
+<h2>B9. Sign-in, cookies and CSRF</h2>
+<ul>
+  <li><strong>Passwords</strong> are hashed with argon2id, a deliberately slow algorithm, so a stolen database does not reveal passwords. This is also why sign-up is the most CPU-heavy request in the load tests.</li>
+  <li><strong>Sessions</strong> are a signed JWT in an <code>HttpOnly</code>, <code>Secure</code>, <code>SameSite=Strict</code> cookie: JavaScript cannot read it, and other sites cannot send it.</li>
+  <li><strong>Admin rights</strong> are re-read from the database on every admin request, so a forged or outdated token cannot grant them.</li>
+  <li><strong>CSRF</strong> (cross-site request forgery) is blocked with a “double-submit” token: a readable cookie whose value must be echoed in a header. Another website can neither read the cookie nor set the header.</li>
+</ul>
+{{code backend/src/middleware/auth.ts :: ^export function csrf}}
+
+<h2>B10. Caching and polling</h2>
+<p>During a sale, thousands of people look at the same event list. Each API server keeps public listings in memory for
+5 seconds (<code>utils/ttl-cache.ts</code>), which absorbs most browsing without touching MySQL. Seat availability is
+<em>never</em> cached on the server; the browser polls it every 5 seconds, but only while the tab is visible, and the server
+sends an <strong>ETag</strong> so unchanged answers come back as a tiny “304 Not Modified”.</p>
+{{code frontend/src/hooks/queries.ts :: ^export function useAvailability}}
+
+<h2>B11. Containers, Infrastructure as Code and CI/CD</h2>
+<ul>
+  <li><strong>Docker</strong> packages the API with exactly the right Node.js version and dependencies into an image (<code>backend/Dockerfile</code>). Every server runs the identical image, built once and tagged with the git commit.</li>
+  <li><strong>Terraform</strong> describes the whole AWS setup in files. <code>terraform apply</code> builds it; <code>terraform destroy</code> removes it, which is how cost stays low.</li>
+  <li><strong>GitHub Actions</strong> (<code>.github/workflows/ci.yml</code>) runs on every push: lint, type checks, unit tests, MySQL integration tests, Terraform checks, a security scan of the image, and the full browser test suite. Deployment is a separate manual step that only runs after everything passes.</li>
+</ul>
+
+<h2>B12. Monitoring</h2>
+<p>The admin <strong>Cloud monitor</strong> page reads, through the API (never directly from the browser): instance counts
+and scaling history from Auto Scaling, target health from the load balancer, and CPU, request and latency metrics from
+CloudWatch. Each API server also counts its own requests per minute in the <code>node_stats</code> table, which is how the
+page draws the share of traffic each server handled. When it is not connected to AWS, the page says so (“Local mode”) and
+shows only the locally measured data. It never invents numbers.</p>
+{{code backend/src/monitoring/node-stats.ts :: ^  record\(}}
+</section>
+
+<section class="chapter">
+<p class="eyebrow">Part C</p>
+<h1><span class="num">C</span>One click, followed through the code</h1>
+<p>Asha has chosen two seats on the seat map and clicks <strong>Hold seats &amp; continue</strong>. This is everything that
+happens, in order.</p>
+
+<h3>Step 1 · The page sends the request</h3>
+<p><code>frontend/src/pages/SeatSelectionPage.tsx</code> calls the <code>useHoldSeats</code> hook, which uses the API client.
+The client adds the CSRF header and turns any error into an <code>ApiError</code> the page can show.</p>
+{{code frontend/src/services/api.ts :: ^export async function api}}
+
+<h3>Step 2 · Through CloudFront and the load balancer</h3>
+<p>The browser posts to <code>/api/holds</code>. On AWS, CloudFront forwards <code>/api/*</code> to the ALB with a secret header
+(the ALB refuses anything without it), and the ALB picks a healthy instance. Locally, nginx picks <code>api-1</code> or
+<code>api-2</code>.</p>
+{{img routing.png | Figure C1. The path of a request.}}
+
+<h3>Step 3 · Middleware on the chosen server</h3>
+<p><code>backend/src/app.ts</code> runs, in order: request id and <code>X-Backend-Node</code> header, logging, per-server
+traffic counter, security headers, timeout, rate limits, JSON parsing, session cookie, CSRF check.</p>
+{{code backend/src/app.ts :: ^export function createApp :: 40}}
+
+<h3>Step 4 · Route and controller</h3>
+<p>The route requires a signed-in user and applies the hold rate limit; the controller validates the body with the shared
+schema and calls the service.</p>
+{{code backend/src/routes/booking.routes.ts :: ^export function bookingRoutes}}
+
+<h3>Step 5 · The service: one transaction</h3>
+<p>The heart of the system. Inside one transaction it checks the event is on sale, releases Asha's previous hold, locks the
+requested seats in order, refuses if any is taken (rolling everything back), then creates the hold with an expiry computed by
+MySQL. If any seat was taken, the failure is also recorded for the admin page.</p>
+{{code backend/src/services/booking-service.ts :: ^  async hold\(}}
+
+<h3>Step 6 · Back to the browser</h3>
+<p>The API returns <code>201</code> with the hold, its expiry and the server's clock. The page moves to
+<code>/checkout/:holdId</code>, where the countdown uses the server's time (corrected for any difference with Asha's clock).
+Meanwhile every other buyer's seat map polls availability and shows the two seats as held within 5 seconds.</p>
+
+<h3>Step 7 · Confirm</h3>
+<p>On <strong>Pay (demo) and book</strong>, the confirmation transaction (B7) checks Asha owns the hold and it has not
+expired, writes the booking, its items and the outbox row, and stores the response under the idempotency key. The outbox
+worker sends the SNS email a moment later, and the confirmation page switches its notification badge from “Queued” to
+“Sent”.</p>
+<div class="key"><strong>If two people clicked the same seat:</strong> both requests reach <code>lockSeats</code>, maybe on
+different servers. MySQL lets one lock the row first; the other waits, then sees the seat HELD and gets
+<code>409 SEATS_UNAVAILABLE</code>. The losing browser shows “Seat B12 was just taken” and removes it from the selection.
+Tested with 1,000 simultaneous requests: exactly one wins.</div>
+{{code backend/tests/integration/concurrency.test.ts :: ^  it\.each\(\[100, 500, 1000\]\)}}
+</section>
+
+<section class="chapter">
+<p class="eyebrow">Part D</p>
+<h1><span class="num">D</span>File-by-file reference</h1>
+<p>Every source file, grouped by folder. “Used by” tells you where to look next.</p>
+
+<h2>D1. shared/src — the contract</h2>
+<dl class="filelist">
+  <dt>contract.ts</dt><dd>Zod schemas for every request and response (register, hold, confirm, event, venue…), error codes, limits such as 6 seats per hold, and friendly validation messages. Used by: backend controllers, frontend forms and hooks, OpenAPI generator.</dd>
+  <dt>money.ts</dt><dd><code>priceBreakdown()</code>: subtotal + 2.5% booking fee + 18% GST on the fee, all in integer paise; <code>formatINR()</code>. Used by: booking service, seat page, checkout.</dd>
+  <dt>layout.ts</dt><dd>Seat-map geometry: generates seat coordinates for straight-row and arc (stadium) sections, section outlines and label positions. Used by: seeds, admin venue builder, seat-map API, previews.</dd>
+  <dt>tiers.ts</dt><dd><code>resolveTier()</code>: which price tier a seat gets from the admin's rules (later rules win). Used by: admin service (server) and the event-builder preview (browser), so both agree.</dd>
+  <dt>venue-templates.ts</dt><dd>Theatre, stadium and arena layouts used by the seed data and as starting points in the venue builder.</dd>
+  <dt>admin.ts, monitoring.ts</dt><dd>Response shapes for the admin overview, lists and the cloud monitor.</dd>
+  <dt>index.ts</dt><dd>Re-exports everything as <code>@houseful/shared</code>.</dd>
+</dl>
+
+<h2>D2. backend/</h2>
+<dl class="filelist">
+  <dt>src/server.ts</dt><dd>Process entry: reads config, finds out which instance it is, runs migrations, opens the pool, starts the HTTP server, the outbox worker, maintenance and traffic counters; handles SIGTERM by draining before exit.</dd>
+  <dt>src/app.ts</dt><dd>Builds the Express app: middleware order, wiring repositories → services → routes (dependency injection makes it easy to test).</dd>
+  <dt>src/config/env.ts</dt><dd>Validates environment variables at start-up (refuses to boot with a short JWT secret, test routes in production, or unverified database TLS in production).</dd>
+  <dt>src/db/pool.ts</dt><dd>MySQL connection pool (TLS, UTC, 5 s lock timeout, bounded queue) and <code>withTransaction()</code> with deadlock retry.</dd>
+  <dt>src/db/migrate.ts</dt><dd>Applies <code>migrations/*.sql</code> once, protected by a MySQL advisory lock so many booting servers do not race.</dd>
+  <dt>src/routes/*.routes.ts</dt><dd>URL tables: <code>health</code>, <code>auth</code>, <code>catalog</code>, <code>booking</code>, <code>admin</code> (all admin routes require the admin role), <code>test</code> (only when enabled, never in production). <code>index.ts</code> mounts them.</dd>
+  <dt>src/controllers/*-controller.ts</dt><dd>One per area. Parse and validate input with shared schemas, call the service, shape the HTTP response (status codes, cache headers, PDF/SVG content types). <code>http.ts</code> has pagination and “current user” helpers.</dd>
+  <dt>src/validators/params.ts</dt><dd>Formats of URL parameters (ids, slugs, booking references, hold ids). A malformed id becomes 404.</dd>
+  <dt>src/services/booking-service.ts</dt><dd>Holds, confirmation with idempotency, cancellation, reading bookings; records refused attempts. The most important file.</dd>
+  <dt>src/services/auth-service.ts</dt><dd>Register and login (argon2id; constant-time response for unknown emails), profile.</dd>
+  <dt>src/services/catalog-service.ts</dt><dd>Event lists, details, seat maps, with the short per-server cache; availability is never cached.</dd>
+  <dt>src/services/admin-service.ts</dt><dd>Create venues (seats generated from geometry) and events (seats priced by tier rules), update status and prices, admin lists.</dd>
+  <dt>src/services/ticket-service.ts</dt><dd>Builds the PDF ticket (PDFKit) and the QR code, which contains only a random ticket code.</dd>
+  <dt>src/services/notifier.ts</dt><dd>SNS publisher, and a “log only” stand-in used locally that is clearly labelled as not sending.</dd>
+  <dt>src/repositories/*.ts</dt><dd>All SQL: <code>catalog</code> (search, availability), <code>booking</code> (locks, holds, bookings), <code>user</code>, <code>admin</code>, <code>audit</code> (audit log and failure log).</dd>
+  <dt>src/middleware/auth.ts</dt><dd>Session cookie issue/read, <code>requireAuth</code>, <code>requireAdmin</code> (checks the database), CSRF.</dd>
+  <dt>src/middleware/rate-limit.ts</dt><dd>Per-IP flood guard, plus login and hold limits counted in MySQL so they hold across servers; a secret header lets the load tester bypass them.</dd>
+  <dt>src/middleware/request.ts</dt><dd>Request id, <code>X-Backend-Node</code>, request timeout, 404 handler, and the error handler that maps errors to safe JSON.</dd>
+  <dt>src/workers/outbox-worker.ts</dt><dd>Claims and publishes notifications with lease and backoff (B8).</dd>
+  <dt>src/workers/maintenance.ts</dt><dd>Every 30 s, one server (advisory lock) frees lapsed holds and prunes old rate-limit and idempotency rows.</dd>
+  <dt>src/monitoring/instance.ts</dt><dd>Works out the EC2 instance id and zone from the metadata service (IMDSv2), or uses the configured local name.</dd>
+  <dt>src/monitoring/node-stats.ts</dt><dd>Counts this server's requests, errors and latency per minute and saves them to <code>node_stats</code>.</dd>
+  <dt>src/monitoring/monitoring-service.ts</dt><dd>Reads CloudWatch, Auto Scaling and target health for the cloud monitor; caches for 30 s; marks unpublished minutes as empty instead of zero.</dd>
+  <dt>src/openapi/*.ts</dt><dd>Builds the OpenAPI document from the shared schemas; <code>write-openapi.ts</code> saves it to <code>docs/api</code>.</dd>
+  <dt>src/utils/*.ts</dt><dd><code>errors</code> (AppError with HTTP status), <code>ids</code> (tokens, booking references), <code>logger</code> (pino with secret redaction), <code>ttl-cache</code>.</dd>
+  <dt>migrations/001, 002</dt><dd>Tables, keys, CHECK constraints and indexes (see report chapter 7).</dd>
+  <dt>seeds/data.ts, seed.ts</dt><dd>12 fictional events in 3 venues, demo users; event dates are relative to today so the demo is always current.</dd>
+  <dt>Dockerfile</dt><dd>Multi-stage build; final image runs as a non-root user, has OS patches, no npm, a health check, and receives SIGTERM directly.</dd>
+</dl>
+</section>
+
+<section class="chapter">
+<h2>D3. frontend/</h2>
+<dl class="filelist">
+  <dt>src/main.tsx, router.tsx</dt><dd>Start-up: theme, data cache (TanStack Query), toasts, and the route table. Pages are loaded on demand so the first download is small.</dd>
+  <dt>src/pages/HomePage.tsx</dt><dd>Featured carousel, quick filters, categories, flash sales, trending (by real share sold), upcoming, recommendations, “how it works”.</dd>
+  <dt>src/pages/DiscoverPage.tsx</dt><dd>Search, filters and sort kept in the URL (shareable, back button works), price slider, pagination, empty/error states.</dd>
+  <dt>src/pages/EventDetailPage.tsx</dt><dd>Event facts, tier prices with availability, venue mini-map, sticky booking card.</dd>
+  <dt>src/pages/SeatSelectionPage.tsx</dt><dd>Seat map, tier filter, live polling, “seat just taken” handling, summary, hold button, resume-your-hold banner.</dd>
+  <dt>src/pages/CheckoutPage.tsx</dt><dd>Server-timed countdown, customer form, demo payment, one idempotency key per checkout, expired-hold dialog.</dd>
+  <dt>src/pages/BookingPage.tsx, AccountPage.tsx</dt><dd>E-ticket with QR and PDF, notification status, cancellation; the user's bookings and profile.</dd>
+  <dt>src/pages/AuthPage.tsx</dt><dd>Sign in / register with the shared validation, safe redirect after sign-in.</dd>
+  <dt>src/pages/MonitorPage.tsx</dt><dd>Admin-only cloud monitor (see components/monitor).</dd>
+  <dt>src/pages/admin/*.tsx</dt><dd>Overview, events, venues, bookings, failures, notifications, the venue builder and the event builder.</dd>
+  <dt>src/pages/NotFoundPage, CreditsPage, StyleguidePage</dt><dd>404 and crash page; image credits; a development-only gallery of every component.</dd>
+  <dt>src/components/seatmap/</dt><dd><code>SeatMapView</code> (SVG map: pan, pinch, zoom, keyboard), <code>geometry</code> (nearest seat for arrow keys), <code>SeatLegend</code>/<code>TierFilter</code>, <code>MiniMap</code>, <code>preview</code> (map from a draft layout for the admin builders).</dd>
+  <dt>src/components/ui/</dt><dd><code>primitives</code> (Button, Field, Badge, states, Container) and <code>overlays</code> (Dialog, Select, Tabs, Toasts on Radix).</dd>
+  <dt>src/components/layout/</dt><dd>Header, Footer, Logo, SearchBox, AccountMenu, ThemeToggle.</dd>
+  <dt>src/components/events/, admin/, monitor/, TicketStub.tsx</dt><dd>Event cards and badges; admin tables, stat cards and dialogs; monitor charts, live architecture diagram, KPIs and comparison table; the ticket design.</dd>
+  <dt>src/hooks/queries.ts, admin.ts, useNow.ts</dt><dd>Every API call as a hook (caching, polling, invalidation); one shared 1-second clock for all countdowns.</dd>
+  <dt>src/services/api.ts</dt><dd>The single fetch wrapper: CSRF header, error mapping, one automatic retry when the CSRF cookie was missing.</dd>
+  <dt>src/utils/</dt><dd>Indian date/time and rupee formatting, responsive image sources, light/dark theme, safe redirect paths.</dd>
+  <dt>src/styles/index.css</dt><dd>Design tokens for both themes and base styles (Tailwind 4).</dd>
+  <dt>nginx.conf, Dockerfile</dt><dd>The local load balancer and static server.</dd>
+  <dt>scripts/check-contrast.ts</dt><dd>Reads the colour tokens and fails the build if any text colour misses WCAG AA.</dd>
+</dl>
+
+<h2>D4. infrastructure/</h2>
+<dl class="filelist">
+  <dt>terraform/network.tf</dt><dd>VPC across 2 zones, public subnets (ALB, EC2) and private subnets (RDS), routing, and security groups that only allow CloudFront → ALB → EC2 → RDS.</dd>
+  <dt>terraform/alb.tf</dt><dd>Load balancer, target group with health checks, listener that rejects requests without the CloudFront secret.</dd>
+  <dt>terraform/compute.tf, user-data.sh.tftpl</dt><dd>Launch template (Graviton, IMDSv2, encrypted disk, boot script), Auto Scaling Group (1–3), both scaling policies, log group.</dd>
+  <dt>terraform/rds.tf</dt><dd>MySQL 8.4, encrypted, TLS required, private, single-AZ (documented limitation).</dd>
+  <dt>terraform/cdn.tf</dt><dd>Private S3 bucket, CloudFront with two origins and the SPA routing function.</dd>
+  <dt>terraform/iam.tf, secrets.tf, ecr.tf</dt><dd>Least-privilege instance role and GitHub deploy role (OIDC); random secrets in SSM; image repository with lifecycle rule.</dd>
+  <dt>terraform/notifications.tf, monitoring.tf</dt><dd>SNS topics; CloudWatch alarms, dashboard and the USD 15 budget alert.</dd>
+  <dt>scripts/deploy.sh, destroy.sh, sweep.sh</dt><dd>Build–push–apply–publish; tear down; list anything still billable.</dd>
+</dl>
+
+<h2>D5. Tests, load tests and CI</h2>
+<dl class="filelist">
+  <dt>backend/tests/unit/*.test.ts</dt><dd>Pure logic: configuration, tier rules, CloudWatch alignment, notification text and backoff, search sanitising, ids, cache, bypass key, error mapping.</dd>
+  <dt>backend/tests/integration/*.test.ts</dt><dd>Real MySQL: concurrency (100/500/1,000 racers), bookings and expiry, auth, security, catalogue, admin, outbox, maintenance, two API processes.</dd>
+  <dt>frontend/tests/*.test.ts(x)</dt><dd>Formatting, safe redirects, keyboard navigation, pricing preview, API client, components.</dd>
+  <dt>e2e/tests/*.spec.ts</dt><dd>Playwright journeys, accessibility audits and responsive checks against the Docker stack.</dd>
+  <dt>load-tests/locustfile.py, scenarios/, run-local-benchmark.sh</dt><dd>Virtual buyers, load shapes, and the script that produced the report's measurements.</dd>
+  <dt>.github/workflows/ci.yml</dt><dd>The pipeline described in B11.</dd>
+</dl>
+</section>
+
+<section style="margin-top:10mm">
+<p class="eyebrow">Part E</p>
+<h1><span class="num">E</span>Running everything</h1>
+<h2>E1. Commands</h2>
+<table>
+  <thead><tr><th>Goal</th><th>Command</th></tr></thead>
+  <tbody>
+    <tr><td>Start the whole local system</td><td><code>docker compose --profile full up -d --build</code></td></tr>
+    <tr><td>Load demo data</td><td><code>docker compose exec api-1 node dist/seeds/seed.js --reset</code></td></tr>
+    <tr><td>Open the site</td><td><code>http://127.0.0.1:8080</code> (admin: admin@houseful.example / houseful-demo-2026)</td></tr>
+    <tr><td>See load balancing</td><td><code>for i in 1 2 3 4 5 6; do curl -sI http://127.0.0.1:8080/api/events | grep -i x-backend; done</code></td></tr>
+    <tr><td>All checks</td><td><code>npm run lint &amp;&amp; npm run typecheck &amp;&amp; npm test --workspaces --if-present</code></td></tr>
+    <tr><td>Database tests</td><td><code>npm run test:integration -w backend</code></td></tr>
+    <tr><td>Browser tests</td><td><code>cd e2e &amp;&amp; npx playwright test</code></td></tr>
+    <tr><td>Re-run the measurements</td><td><code>cd load-tests &amp;&amp; ./run-local-benchmark.sh</code></td></tr>
+    <tr><td>Stop everything</td><td><code>docker compose --profile full down</code></td></tr>
+  </tbody>
+</table>
+
+<h2>E2. Glossary</h2>
+<table>
+  <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td>ALB</td><td>Application Load Balancer: spreads HTTP requests over healthy servers.</td></tr>
+    <tr><td>ASG</td><td>Auto Scaling Group: keeps the right number of EC2 instances running.</td></tr>
+    <tr><td>Target tracking</td><td>A scaling policy that adds/removes instances to keep a metric near a target.</td></tr>
+    <tr><td>Health check</td><td>A regular request the load balancer makes to decide if a server can receive traffic.</td></tr>
+    <tr><td>Draining</td><td>Letting a server finish current requests before it is removed.</td></tr>
+    <tr><td>Stateless</td><td>Keeps no memory between requests; all state is in the database or the cookie.</td></tr>
+    <tr><td>Row lock</td><td>A database lock on specific rows; other transactions wait for it.</td></tr>
+    <tr><td>Idempotency key</td><td>A unique id for one intended action, so retries do not repeat it.</td></tr>
+    <tr><td>Outbox</td><td>A table of messages written in the same transaction as the data change, sent later.</td></tr>
+    <tr><td>p95 / p99 latency</td><td>95% / 99% of requests were faster than this time.</td></tr>
+    <tr><td>RPS</td><td>Requests per second.</td></tr>
+    <tr><td>IaC</td><td>Infrastructure as Code (Terraform).</td></tr>
+    <tr><td>CI/CD</td><td>Automatic checks on every change (CI) and controlled release (CD).</td></tr>
+    <tr><td>CSRF</td><td>An attack where another site makes your browser send a request; blocked with tokens.</td></tr>
+  </tbody>
+</table>
+</section>
