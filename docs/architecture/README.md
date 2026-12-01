@@ -85,19 +85,19 @@ sequenceDiagram
   participant W as Outbox worker
   participant SNS as SNS
   B->>API: POST /api/holds {eventId, seatIds}
-  API->>DB: BEGIN; release buyer's old hold
+  API->>DB: BEGIN, then release buyer's old hold
   API->>DB: SELECT … FOR UPDATE (seats ordered by id)
   alt any seat booked or held (and not lapsed)
     API->>DB: ROLLBACK
     API-->>B: 409 SEATS_UNAVAILABLE {seatIds}
   else all free
-    API->>DB: INSERT hold (expires = NOW(6) + 5 min); UPDATE seats → HELD; COMMIT
+    API->>DB: INSERT hold (expires = NOW(6) + 5 min), then UPDATE seats → HELD, then COMMIT
     API-->>B: 201 hold + server time
   end
   B->>API: POST /api/bookings + Idempotency-Key
-  API->>DB: BEGIN; INSERT idempotency key (unique)
-  API->>DB: lock hold; check owner and expiry; lock its seats
-  API->>DB: INSERT booking + items; seats → BOOKED; INSERT outbox row; store response; COMMIT
+  API->>DB: BEGIN, then INSERT idempotency key (unique)
+  API->>DB: lock hold, then check owner and expiry, then lock its seats
+  API->>DB: INSERT booking + items, then seats → BOOKED, then INSERT outbox row, then store response, then COMMIT
   API-->>B: 201 booking (reference, QR code)
   W->>DB: claim due rows (FOR UPDATE SKIP LOCKED, 60 s lease)
   W->>SNS: Publish confirmation

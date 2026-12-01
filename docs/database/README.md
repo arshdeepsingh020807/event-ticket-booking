@@ -28,19 +28,97 @@ erDiagram
   bookings ||--o{ notification_outbox : "notifies"
   notification_outbox ||--o{ notification_attempts : "tries"
 
-  users { bigint id PK "email UNIQUE" varchar password_hash "argon2id" tinyint role_id FK }
-  venues { int id PK varchar kind "THEATRE|STADIUM|ARENA" json stage_geometry }
-  sections { int id PK int venue_id FK varchar code "UNIQUE per venue" json geometry }
-  seats { int id PK int section_id FK varchar row_label smallint seat_number decimal x decimal y bool is_accessible }
-  events { int id PK varchar slug UK enum status bool is_flash_sale datetime starts_at }
-  price_tiers { int id PK int event_id FK varchar name "UNIQUE per event" int price_paise }
-  event_seats { bigint id PK int event_id FK int seat_id FK enum status "AVAILABLE|HELD|BOOKED" char hold_id datetime held_until bigint booking_id FK }
-  seat_holds { char id PK "22-char random" bigint user_id FK int event_id FK tinyint seat_count datetime expires_at enum status }
-  bookings { bigint id PK char reference UK char ticket_code UK char hold_id UK int total_paise enum status }
-  booking_items { bigint id PK bigint booking_id FK int seat_id FK tinyint active "1 or NULL" }
-  idempotency_keys { bigint id PK bigint user_id FK varchar idem_key "UNIQUE per user" char request_hash json response_body }
-  notification_outbox { bigint id PK bigint booking_id FK enum type "UNIQUE per booking" enum status tinyint attempts datetime next_attempt_at }
-  notification_attempts { bigint id PK bigint outbox_id FK bool succeeded varchar instance_id }
+  users {
+    bigint id PK
+    varchar email UK
+    varchar password_hash "argon2id"
+    tinyint role_id FK
+  }
+  venues {
+    int id PK
+    enum kind "THEATRE, STADIUM, ARENA"
+    json stage_geometry
+  }
+  sections {
+    int id PK
+    int venue_id FK
+    varchar code "unique per venue"
+    json geometry
+  }
+  seats {
+    int id PK
+    int section_id FK
+    varchar row_label
+    smallint seat_number
+    decimal x
+    decimal y
+    bool is_accessible
+  }
+  events {
+    int id PK
+    varchar slug UK
+    enum status
+    bool is_flash_sale
+    datetime starts_at
+  }
+  price_tiers {
+    int id PK
+    int event_id FK
+    varchar name "unique per event"
+    int price_paise
+  }
+  event_seats {
+    bigint id PK
+    int event_id FK
+    int seat_id FK
+    enum status "AVAILABLE, HELD, BOOKED"
+    char hold_id
+    datetime held_until
+    bigint booking_id FK
+  }
+  seat_holds {
+    char id PK "22-char random"
+    bigint user_id FK
+    int event_id FK
+    tinyint seat_count
+    datetime expires_at
+    enum status
+  }
+  bookings {
+    bigint id PK
+    char reference UK
+    char ticket_code UK
+    char hold_id UK
+    int total_paise
+    enum status
+  }
+  booking_items {
+    bigint id PK
+    bigint booking_id FK
+    int seat_id FK
+    tinyint active "1 or NULL"
+  }
+  idempotency_keys {
+    bigint id PK
+    bigint user_id FK
+    varchar idem_key "unique per user"
+    char request_hash
+    json response_body
+  }
+  notification_outbox {
+    bigint id PK
+    bigint booking_id FK
+    enum type "unique per booking"
+    enum status
+    tinyint attempts
+    datetime next_attempt_at
+  }
+  notification_attempts {
+    bigint id PK
+    bigint outbox_id FK
+    bool succeeded
+    varchar instance_id
+  }
 ```
 
 Supporting tables without relationships: `booking_failures` (refused holds and confirmations), `audit_logs` (admin
