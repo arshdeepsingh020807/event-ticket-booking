@@ -13,6 +13,11 @@ test-results/
 playwright-report/
 e2e/.auth/
 load-tests/.venv/
+load-tests/**/__pycache__/
 __pycache__/
 .DS_Store
 *.log
+load-tests/results/*
+!load-tests/results/.gitkeep
+!load-tests/results/*.json
+!load-tests/results/*.csv
