@@ -88,7 +88,14 @@ decisions are in [docs/architecture](docs/architecture/README.md).
 
 ## Run it locally
 
-Requirements: Node.js 24 or newer, Docker with Compose.
+**On a Mac, one command** installs whatever is missing (Homebrew, Colima and Docker), creates `.env` with fresh secrets,
+builds and starts everything, loads the demo events and opens the site:
+
+```bash
+./scripts/setup-mac.sh          # add --dev to also install Node.js 24 and the npm packages for tests
+```
+
+Manually, with Docker and Compose already installed:
 
 ```bash
 cp .env.example .env                      # then set JWT_SECRET (openssl rand -base64 48)
